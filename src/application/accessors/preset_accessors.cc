@@ -223,6 +223,11 @@ void set_preset_handlers(TTranslator *translator)
 	translator->AddAccessorHandler("pbrief", pbrief_getter);
 	translator->AddAccessorHandler("pnum", pnum_getter);
 
-	translator->AddAccessorHandler("vl_pr", preset_volume_setter);
-	translator->AddAccessorHandler("vl_pr_cntrl", preset_volume_control_setter);
+	translator->AddAccessorHandler(vlevelParamDesc.handlerStr, preset_volume_setter);
+	translator->AddAccessorHandler(vcontrolParamDesc.handlerStr, preset_volume_control_setter);
+
+	translator->AddAccessorHandler(inlOnParamDesc.handlerStr, preset_inl_on_control_setter);
+	translator->AddAccessorHandler(inrOnParamDesc.handlerStr, preset_inr_on_control_setter);
+	translator->AddAccessorHandler(inlPanParamDesc.handlerStr, preset_inl_pan_control_setter);
+	translator->AddAccessorHandler(inrPanParamDesc.handlerStr, preset_inr_pan_control_setter);
 }

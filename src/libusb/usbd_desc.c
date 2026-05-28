@@ -60,6 +60,7 @@
 #define USBD_LANGID_STRING         0x419 /*0x409 en*/
 #define USBD_MANUFACTURER_STRING   (uint8_t*)"AMT Electronics"
 
+#ifdef __MONO_MOD__
 #define USBD_PRODUCT_HS_STRING        (uint8_t*)"PANGAEA CP100FX USB"
 #define USBD_SERIALNUMBER_HS_STRING   (uint8_t*)"xcv"//0x1FFF7A10
 #define USBD_PRODUCT_FS_STRING        (uint8_t*)"PANGAEA CP100FX USB"
@@ -68,6 +69,18 @@
 #define USBD_INTERFACE_HS_STRING      (uint8_t*)"PANGAEA CP100FX USB HS Interface"
 #define USBD_CONFIGURATION_FS_STRING  (uint8_t*)"PANGAEA CP100FX FS Config"
 #define USBD_INTERFACE_FS_STRING      (uint8_t*)"PANGAEA CP100FX USB FS Interface"
+#endif
+
+#ifdef __STEREO_MOD__
+#define USBD_PRODUCT_HS_STRING        (uint8_t*)"PANGAEA CP100FX-S USB"
+#define USBD_SERIALNUMBER_HS_STRING   (uint8_t*)"xcv"//0x1FFF7A10
+#define USBD_PRODUCT_FS_STRING        (uint8_t*)"PANGAEA CP100FX-S USB"
+#define USBD_SERIALNUMBER_FS_STRING   (uint8_t*)"xcv"//0x1FFF7A10
+#define USBD_CONFIGURATION_HS_STRING  (uint8_t*)"PANGAEA CP100FX-S HS Config"
+#define USBD_INTERFACE_HS_STRING      (uint8_t*)"PANGAEA CP100FX-S USB HS Interface"
+#define USBD_CONFIGURATION_FS_STRING  (uint8_t*)"PANGAEA CP100FX-S FS Config"
+#define USBD_INTERFACE_FS_STRING      (uint8_t*)"PANGAEA CP100FX-S USB FS Interface"
+#endif
 /**
   * @}
   */ 
