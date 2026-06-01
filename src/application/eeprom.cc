@@ -112,6 +112,10 @@ bool EEPROM_LoadPreset(uint8_t numPreset, Preset::TPresetData* loadPreset)
 	{
 		f_read(&file, loadPreset, sizeof(Preset::TPresetData), &f_size);
 		f_close(&file);
+
+#ifdef __STEREO_MOD__
+		loadPreset->paramData.reverb_type = 0;
+#endif
 		return true;
 	}
 	else return false;

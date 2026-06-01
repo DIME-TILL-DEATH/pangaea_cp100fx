@@ -226,8 +226,10 @@ void set_preset_handlers(TTranslator *translator)
 	translator->AddAccessorHandler(vlevelParamDesc.handlerStr, preset_volume_setter);
 	translator->AddAccessorHandler(vcontrolParamDesc.handlerStr, preset_volume_control_setter);
 
+#ifdef __STEREO_MOD__
 	translator->AddAccessorHandler(inlOnParamDesc.handlerStr, preset_inl_on_control_setter);
 	translator->AddAccessorHandler(inrOnParamDesc.handlerStr, preset_inr_on_control_setter);
 	translator->AddAccessorHandler(inlPanParamDesc.handlerStr, preset_inl_pan_control_setter);
 	translator->AddAccessorHandler(inrPanParamDesc.handlerStr, preset_inr_pan_control_setter);
+#endif
 }

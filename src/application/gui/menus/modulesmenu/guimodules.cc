@@ -484,34 +484,45 @@ AbstractMenu* GuiModules::createDelayTapMenu(AbstractMenu* parentMenu)
 
 AbstractMenu* GuiModules::createReverbMenu(AbstractMenu* parentMenu)
 {
+#ifdef __MONO_MOD__
 	const uint8_t paramNum = 11;
+#endif
+
+#ifdef __STEREO_MOD__
+	const uint8_t paramNum = 9;
+#endif
+	uint8_t num=0;
 	BaseParam* params[paramNum];
 
-	params[0] = new BaseParam(BaseParam::GUI_PARAMETER_MIX, &ReverbDesc.mix);
+	params[num++] = new BaseParam(BaseParam::GUI_PARAMETER_MIX, &ReverbDesc.mix);
 
+#ifdef __MONO_MOD__
 	StringListParam* typeSelect = new StringListParam(&ReverbDesc.type,
 			{"Default", "Hall   ", "Room   ", "Plate  ", "Spring ", "Gate   ", "Reverse"}, 8);
 	typeSelect->setDisableMask(0, {0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0});
 	typeSelect->setDisableMask(4, {0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0});
 	typeSelect->setDisableMask(5, {0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0});
 	typeSelect->setDisableMask(6, {0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0});
-	params[1] = typeSelect;
-
-	params[2] = new BaseParam(BaseParam::GUI_PARAMETER_LEVEL, &ReverbDesc.time);
-	params[3] = new BaseParam(BaseParam::GUI_PARAMETER_LEVEL, &ReverbDesc.size);
-	params[4] = new BaseParam(BaseParam::GUI_PARAMETER_LEVEL, &ReverbDesc.damping);
-	params[5] = new BaseParam(BaseParam::GUI_PARAMETER_LEVEL, &ReverbDesc.lpf);
-	params[6] = new BaseParam(BaseParam::GUI_PARAMETER_LEVEL, &ReverbDesc.hpf);
-	params[7] = new BaseParam(BaseParam::GUI_PARAMETER_LEVEL, &ReverbDesc.detune);
-	params[8] = new BaseParam(BaseParam::GUI_PARAMETER_LEVEL, &ReverbDesc.diffusion);
-	params[9] = new BaseParam(BaseParam::GUI_PARAMETER_LEVEL, &ReverbDesc.predelay);
-	params[10] = new StringListParam(&ReverbDesc.tail, {"On ", "Off"}, 3);
+	params[num++] = typeSelect;
+#endif
+	params[num++] = new BaseParam(BaseParam::GUI_PARAMETER_LEVEL, &ReverbDesc.time);
+	params[num++] = new BaseParam(BaseParam::GUI_PARAMETER_LEVEL, &ReverbDesc.size);
+	params[num++] = new BaseParam(BaseParam::GUI_PARAMETER_LEVEL, &ReverbDesc.damping);
+	params[num++] = new BaseParam(BaseParam::GUI_PARAMETER_LEVEL, &ReverbDesc.lpf);
+	params[num++] = new BaseParam(BaseParam::GUI_PARAMETER_LEVEL, &ReverbDesc.hpf);
+	params[num++] = new BaseParam(BaseParam::GUI_PARAMETER_LEVEL, &ReverbDesc.detune);
+#ifdef __MONO_MOD__
+	params[num++] = new BaseParam(BaseParam::GUI_PARAMETER_LEVEL, &ReverbDesc.diffusion);
+#endif
+	params[num++] = new BaseParam(BaseParam::GUI_PARAMETER_LEVEL, &ReverbDesc.predelay);
+	params[num++] = new StringListParam(&ReverbDesc.tail, {"On ", "Off"}, 3);
 
 	ParamListMenu* menu = new ParamListMenu(parentMenu, MENU_REVERB);
 	if(menu) menu->setParams(params, paramNum);
 
+#ifdef __MONO_MOD__
 	typeSelect->setAffectedParamsList(params, paramNum);
-
+#endif
 	return menu;
 }
 
