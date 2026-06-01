@@ -45,6 +45,32 @@ void Footswitch::press_execute(uint8_t num)
 	{
 		currentMenu->returnToParent();
 	}
+	else if(currentMenu->menuType() == MENU_CABBROWSER) // switch IRs
+	{
+		TEncoderEvents encEvents = {};
+		switch(num)
+		{
+			case FSW_DOWN:
+			{
+				encEvents.state = ENC_COUNTERCLOCKWISE_STEP;
+				encEvents.updated = 1;
+				break;
+			}
+			case FSW_UP:
+			{
+				encEvents.state = ENC_CLOCKWISE_STEP;
+				encEvents.updated = 1;
+				break;
+			}
+			case FSW_CONFIRM:
+			{
+				encEvents.pressed = true;
+				break;
+			}
+		}
+
+		if(UITask) UITask->encoderEvents(encEvents);
+	}
 	else
 	{
 		switch(sys_para[System::FSW1_PRESS_TYPE + num])

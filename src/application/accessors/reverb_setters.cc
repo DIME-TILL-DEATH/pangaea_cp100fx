@@ -139,7 +139,13 @@ void reverb_mix_setter(uint32_t value)
 
 void reverb_type_setter(uint32_t value)
 {
+#ifdef __MONO_MOD__
 	default_param_setter(typeParamDesc, value);
+#endif
+
+#ifdef __STEREO_MOD__
+	*(uint8_t*)(typeParamDesc.ptr) = 0;
+#endif
 }
 
 void reverb_time_setter(uint32_t value)
