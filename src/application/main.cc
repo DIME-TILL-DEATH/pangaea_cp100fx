@@ -4,8 +4,8 @@
 #include "appdefs.h"
 #include "sdk_port.h"
 
-#include <eeprom.h>
-
+#include "eeprom.h"
+#include "system.h"
 #include "periphery.h"
 #include "AT45DB321.h"
 #include "lcd.h"
@@ -17,8 +17,6 @@
 
 #include "bitmaps.h"
 #include "param_bitmap.h"
-
-#include "system.h"
 
 #include "filesystem_task.h"
 #include "display_task.h"
