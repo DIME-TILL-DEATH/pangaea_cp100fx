@@ -1,9 +1,9 @@
-#include <eeprom.h>
 #include "mainmenu.h"
 
 #include "system.h"
 #include "modules.h"
 #include "footswitch.h"
+#include "eeprom.h"
 
 #include "controllers_task.h"
 #include "display_task.h"

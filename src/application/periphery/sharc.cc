@@ -139,7 +139,7 @@ void SHARC_LoadAllData()
 				}
 #endif
 
-#ifdef _STEREO_MOD__
+#ifdef __STEREO_MOD__
 				buf = currentPreset.cab2Data[ii*3]<<8;
 				buf |= currentPreset.cab2Data[ii*3+1]<<16;
 				buf |= currentPreset.cab2Data[ii*3+2]<<24;
