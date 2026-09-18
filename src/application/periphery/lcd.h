@@ -7,9 +7,6 @@
 #define LCD_SCREEN_WIDTH 128
 #define LCD_HEIGHT_WIDTH 128
 
-//#define CS GPIO_Pin_1
-//#define RS GPIO_Pin_0
-
 extern TControlPin pinOledDC;
 extern TControlPin pinOledCS;
 extern TControlPin pinOledReset;

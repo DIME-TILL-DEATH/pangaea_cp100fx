@@ -1,6 +1,7 @@
 #include "sdtest_task.h"
 
-#include "appdefs.h"
+#include "gpio.h"
+
 #include "filesystem_task.h"
 #include "sdio_sd.h"
 
@@ -27,7 +28,7 @@ void TSDTestTask::Code()
 	while(1)
 	{
 		sem->Take(portMAX_DELAY);
-		if(!(GPIOA->IDR&GPIO_Pin_8))
+		if(!GPIO_ReadInputDataBit(pinSdDetect.port, pinSdDetect.pin))	//GPIOA->IDR & GPIO_Pin_8
 		{
 			if(sdInitState!=1)
 			{
