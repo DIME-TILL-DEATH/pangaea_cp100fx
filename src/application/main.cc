@@ -11,6 +11,7 @@
 #include "lcd.h"
 #include "serial.h"
 #include "gpio.h"
+#include "pot.h"
 #include "hw_timers.h"
 #include "sharc.h"
 #include "codec.h"
@@ -45,6 +46,7 @@ int main(void)
 
 	HW_GpioInit();
 	HW_ExtiInit();
+	HW_PotInit();
 
 	HW_I2sInit();
 	HW_UartInit();
@@ -55,7 +57,7 @@ int main(void)
 	SHARC_StartupLoad();
 	SHARC_SpiInit(TSharcSpiMode::SPI_MASTER);
 
-	CODEC_Start();
+	CODEC_Init();
 
 	display_start(1);
 	SHARC_LoadAllData();

@@ -13,4 +13,13 @@ void HW_ExtiInit();
 
 void HW_PortBConf(uint8_t mode);
 
+typedef struct
+{
+    GPIO_TypeDef* port;
+    uint16_t pin;
+}TControlPin;
+
+extern TControlPin pinSerTx;
+extern TControlPin pinSerCk;
+
 #endif /* GPIO_H_ */

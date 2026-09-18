@@ -43,7 +43,7 @@ typedef union
 	};
 } da_data_t;
 
-void CODEC_Start();
+void CODEC_Init();
 void CODEC_Send(uint16_t data);
 void CODEC_Mute();
 void CODEC_Unmute();

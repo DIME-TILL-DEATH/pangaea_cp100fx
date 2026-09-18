@@ -7,6 +7,9 @@
 #include "io_task.h"
 #include "sdtest_task.h"
 
+TControlPin pinSerTx = {GPIOB, GPIO_Pin_10};
+TControlPin pinSerCk = {GPIOB, GPIO_Pin_12};
+
 void HW_GpioInit()
 {
 	RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOA|RCC_AHB1Periph_GPIOB|RCC_AHB1Periph_GPIOC, ENABLE);
@@ -29,21 +32,18 @@ void HW_GpioInit()
 
 	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_OUT;
 
-	GPIO_ResetBits(GPIOA, GPIO_Pin_10);
 	GPIO_ResetBits(GPIOA, GPIO_Pin_0);
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_10 /*| GPIO_Pin_13 | GPIO_Pin_14*/; // reset_dsp | reset_codec
-	GPIO_Init(GPIOA, &GPIO_InitStructure);                   // SWD pins
+	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0; // reset_dsp
+	GPIO_Init(GPIOA, &GPIO_InitStructure);
 
 	GPIO_SetBits(GPIOC, GPIO_Pin_4);
-	GPIO_SetBits(GPIOC, GPIO_Pin_6);
-	GPIO_SetBits(GPIOC, GPIO_Pin_7);
 	GPIO_ResetBits(GPIOC, GPIO_Pin_5);
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_4|GPIO_Pin_5|GPIO_Pin_6|GPIO_Pin_7; // Key_reg_sc | LED4 green | Pot cs | codec_cs
+	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_4|GPIO_Pin_5; // Key_reg_sc | LED4 green |
 	GPIO_Init(GPIOC, &GPIO_InitStructure);
 
 	GPIO_ResetBits(GPIOB, GPIO_Pin_11);
 	GPIO_ResetBits(GPIOB, GPIO_Pin_14);
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_8|GPIO_Pin_11|GPIO_Pin_14; // No select | LED3 green | LED4 red
+	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_11|GPIO_Pin_14; // LED3 green | LED4 red
 	GPIO_Init(GPIOB, &GPIO_InitStructure);
 
 	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_3|GPIO_Pin_4|GPIO_Pin_15; // key_usart | key_usart | I2S3ws
@@ -185,7 +185,7 @@ void HW_PortBConf(uint8_t mode)
 	if(mode)
 	{
 		GPIO_InitStructure.GPIO_Mode = GPIO_Mode_AF;  //sd | clk
-		GPIO_InitStructure.GPIO_Pin = GPIO_Pin_10 | GPIO_Pin_12;
+		GPIO_InitStructure.GPIO_Pin = pinSerTx.pin | pinSerCk.pin;
 		GPIO_Init(GPIOB, &GPIO_InitStructure);
 
 		GPIO_PinAFConfig(GPIOB, GPIO_PinSource10, GPIO_AF_USART3);
@@ -194,7 +194,7 @@ void HW_PortBConf(uint8_t mode)
 	else
 	{
 		GPIO_InitStructure.GPIO_Mode = GPIO_Mode_OUT;  //sd | clk
-		GPIO_InitStructure.GPIO_Pin = GPIO_Pin_10 | GPIO_Pin_12;
+		GPIO_InitStructure.GPIO_Pin = pinSerTx.pin | pinSerCk.pin;
 		GPIO_Init(GPIOB, &GPIO_InitStructure);
 	}
 }
