@@ -1,4 +1,4 @@
-
+ 
 #define __KLIBC_WRAPS_IMPL__
 
 #include "appdefs.h"
@@ -51,14 +51,22 @@ int main(void)
 
 	HW_TimersInit();
 
+#ifdef CP100FX_SHARC_STANDALONE_BRINGUP
+	// SPI2 is shared with the AK4621 control interface; configure the bus
+	// as master without resetting or loading the SHARC DSP.
+	SHARC_SpiInit(TSharcSpiMode::SPI_MASTER);
+#else
 	SHARC_SpiInit(TSharcSpiMode::SPI_SLAVE);
 	SHARC_StartupLoad();
 	SHARC_SpiInit(TSharcSpiMode::SPI_MASTER);
+#endif
 
 	CODEC_Start();
 
 	display_start(1);
+#ifndef CP100FX_SHARC_STANDALONE_BRINGUP
 	SHARC_LoadAllData();
+#endif
 
 	HW_PinUsbInit();
 
@@ -88,7 +96,7 @@ int main(void)
 	MidiTask = new TMidiTask();
 	MidiTask->Create("MidiSend", 10*configMINIMAL_STACK_SIZE, 1);
 
-	SharcTask = new TSharcTask();
+SharcTask = new TSharcTask();
 	SharcTask->Create("SharcSendData", 5*configMINIMAL_STACK_SIZE, 0);
 
 	ConsoleTask = new TConsoleTask(256);
@@ -97,4 +105,3 @@ int main(void)
 	TScheduler::StartScheduler();
 }
 //---------------------------------------------------------------------------
-

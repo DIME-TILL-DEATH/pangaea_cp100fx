@@ -17,6 +17,13 @@ void TSharcTask::Code()
 	if(!queue->IsCreated()) Suspend();
 
 
+#ifdef CP100FX_SHARC_STANDALONE_BRINGUP
+	// Keep the command queue alive so existing UI/control code can safely
+	// enqueue updates, but do not send any runtime SPI traffic to standalone SHARC.
+	TSharcCmd cmd;
+	while(1)
+		queue->Receive(&cmd, portMAX_DELAY);
+#else
 //	extern EventGroupHandle_t startEventGroup;
 //	xEventGroupSync(startEventGroup, EVENT_BIT_CCTASK_STARTED, EVENT_ALL_TASK_STARTED, portMAX_DELAY);
 	System::setStartupValues();
@@ -63,6 +70,7 @@ void TSharcTask::Code()
 			}
 		}
 	}
+#endif
 }
 
 void TSharcTask::setParameter(dsp_module_address_t moduleAddress, uint8_t parameterAddress_data, uint8_t data)
