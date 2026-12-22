@@ -22,6 +22,7 @@ void HW_PotInit()
 	GPIO_InitStructure.GPIO_OType = GPIO_OType_PP;
 	GPIO_InitStructure.GPIO_PuPd = GPIO_PuPd_NOPULL;
 	GPIO_InitStructure.GPIO_Speed = GPIO_High_Speed;
+	GPIO_InitStructure.GPIO_Pin = pinPotCS.pin;
 	GPIO_Init(GPIOC, &GPIO_InitStructure);
 
 	GPIO_SetBits(pinPotCS.port, pinPotCS.pin);
