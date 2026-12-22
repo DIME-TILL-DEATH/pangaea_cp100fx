@@ -53,7 +53,7 @@ int main(void)
 
 	HW_TimersInit();
 
-#ifdef CP100FX_SHARC_STANDALONE_BRINGUP
+#ifdef __DEV_BOARD__
 	// SPI2 is shared with the AK4621 control interface; configure the bus
 	// as master without resetting or loading the SHARC DSP.
 	SHARC_SpiInit(TSharcSpiMode::SPI_MASTER);
@@ -66,7 +66,7 @@ int main(void)
 	CODEC_Init();
 
 	display_start(1);
-#ifndef CP100FX_SHARC_STANDALONE_BRINGUP
+#ifndef __DEV_BOARD__
 	SHARC_LoadAllData();
 #endif
 
