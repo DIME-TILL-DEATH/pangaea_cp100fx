@@ -3,6 +3,7 @@
 
 #include "appdefs.h"
 
+void HW_PotInit();
 void HW_WritePot();
 
 #endif /* POT_H_ */

@@ -3,6 +3,7 @@
 #include "adc.h"
 #include "serial.h"
 #include "led.h"
+#include "gpio.h"
 
 #include "preset.h"
 #include "serial.h"
@@ -24,7 +25,6 @@
 #define FSW_DOWN_POS	8
 #define FSW_CONFIRM_POS	7
 #define FSW_UP_POS	2
-
 
 TIOTask *IOTask = nullptr;
 //------------------------------------------------------------------------------
@@ -58,11 +58,12 @@ void TIOTask::Code()
 		{
 			case IO_LED_TASK:
 			{
-				if(!mainMenu) break;
+				if(!mainMenu)
+					break;
 
 				uint8_t isLedOn = 0;
 				uint16_t enabledMask = 0;
-				uint8_t* arrModulesEnabled;
+				uint8_t *arrModulesEnabled;
 				enabledMask = (1 << ENABLE_AMP) | (1 << ENABLE_PREAMP) | (1 << ENABLE_CAB);
 
 				if(mainMenu->preselectedPresetNum() != currentPresetNumber)
@@ -74,11 +75,10 @@ void TIOTask::Code()
 					arrModulesEnabled = (uint8_t*)&currentPreset.paramData.switches;
 				}
 
-
 				for(uint8_t i = 0; i < 14; i++)
 				{
 					if(!((enabledMask >> i) & 0x1))
-						isLedOn += arrModulesEnabled[i];//currentPreset.modulesBuf[i];
+						isLedOn += arrModulesEnabled[i]; //currentPreset.modulesBuf[i];
 				}
 
 				if(isLedOn)
@@ -94,21 +94,21 @@ void TIOTask::Code()
 uint8_t drebezg(uint32_t line)
 {
 	uint8_t sss = 0;  // ИСПРАВЛЕНО: Инициализировать в 0
-	
+
 	// ИСПРАВЛЕНО: Защита от переключения EXTI без дебаунса
 	// Проблема: EXTI граница переключалась ВСЕГДА, независимо от TIM9 флага
 	// Это создавало ложные события при каждом вызове функции
 	TIM_Cmd(TIM9, DISABLE);
-	
+
 	if(TIM_GetFlagStatus(TIM9, TIM_FLAG_Update) != SET)
 	{
 		// Таймер не отсчитал достаточное время - игнорируем событие
 		TIM_Cmd(TIM9, ENABLE);
 		return 0;
 	}
-	
+
 	// Таймер отсчитал - это стабильное изменение
-	if((EXTI->FTSR&line) != 0)  // Если текущая граница - FALLING
+	if((EXTI->FTSR & line) != 0)  // Если текущая граница - FALLING
 	{
 		sss = 1;
 		EXTI->FTSR &= ~line;   // Отключить FALLING
@@ -120,7 +120,7 @@ uint8_t drebezg(uint32_t line)
 		EXTI->RTSR &= ~line;   // Отключить RISING
 		EXTI->FTSR |= line;    // Включить FALLING
 	}
-	
+
 	TIM_SetCounter(TIM9, 0);
 	TIM_ClearFlag(TIM9, TIM_FLAG_Update);
 	TIM_Cmd(TIM9, ENABLE);
@@ -129,16 +129,16 @@ uint8_t drebezg(uint32_t line)
 
 void ISR_encoder_read()
 {
-	if(EXTI_GetITStatus (EXTI_Line14))
+	if(EXTI_GetITStatus(extiEncB.line))
 	{
-		uint16_t a = GPIOC->IDR & GPIO_Pin_13;
-		EXTI_ClearITPendingBit(EXTI_Line14);
-
-		if(drebezg(EXTI_Line14)==1)
+		EXTI_ClearITPendingBit(extiEncB.line);
+		if(drebezg(extiEncB.line) == 1)
 		{
 			TEncoderEvents encEvents = {};
-			if(a) encEvents.state = ENC_COUNTERCLOCKWISE_STEP;
-			else encEvents.state = ENC_CLOCKWISE_STEP;
+			if(GPIO_ReadInputDataBit(pinEncA.port, pinEncA.pin))
+				encEvents.state = ENC_COUNTERCLOCKWISE_STEP;
+			else
+				encEvents.state = ENC_CLOCKWISE_STEP;
 
 			encEvents.updated = 1;
 
@@ -146,10 +146,10 @@ void ISR_encoder_read()
 		}
 	}
 
-	if(EXTI_GetITStatus (EXTI_Line15))
+	if(EXTI_GetITStatus(extiEncButton.line))
 	{
-		EXTI_ClearITPendingBit(EXTI_Line15);
-		if(drebezg(EXTI_Line15)==1)
+		EXTI_ClearITPendingBit(extiEncButton.line);
+		if(drebezg(extiEncButton.line) == 1)
 		{
 			TEncoderEvents encEvents = {};
 			encEvents.pressed = 1;
@@ -165,7 +165,7 @@ volatile uint8_t debounce_counter = 0;  // ДОБАВЛЕНО: Счетчик д
 void ISR_buttons_read()
 {
 	uint16_t key_reg = ~((HW_KeyInValue() & 0x7fff) ^ KEY_NO_PRESS_MASK);
-	
+
 	GPIO_ResetBits(GPIOC, GPIO_Pin_4);
 	DMA_ClearITPendingBit(DMA1_Stream5, DMA_IT_TCIF5);
 	DMA_ClearITPendingBit(DMA1_Stream6, DMA_IT_TCIF6);
@@ -183,13 +183,15 @@ void ISR_buttons_read()
 	}
 	else
 	{
-		if(debounce_counter < 5) debounce_counter++;
+		if(debounce_counter < 5)
+			debounce_counter++;
 
 		if(debounce_counter == 5)
 		{
 			debounce_counter++;  // Увеличиваем счетчик, чтобы не обрабатывать события повторно
-			
-			TKeysEvents keyEvents = {};
+
+			TKeysEvents keyEvents =
+			{};
 
 			keyEvents.keyUp = (key_reg >> KEY_UP_POS) & 0x1;
 			keyEvents.keyDown = (key_reg >> KEY_DOWN_POS) & 0x1;
@@ -199,21 +201,25 @@ void ISR_buttons_read()
 			keyEvents.key4 = (key_reg >> KEY4_POS) & 0x1;
 			keyEvents.key5 = (key_reg >> KEY5_POS) & 0x1;
 
-			if(UITask) UITask->keysEvents(keyEvents);
+			if(UITask)
+				UITask->keysEvents(keyEvents);
 
-			TFswEvents fswEvents = {};
+			TFswEvents fswEvents =
+			{};
 			fswEvents.fsw = TFSWNum::FSW_NONE;
-			if((key_reg >> FSW_DOWN_POS) & 0x1) fswEvents.fsw = TFSWNum::FSW_DOWN;
-			if((key_reg >> FSW_CONFIRM_POS) & 0x1) fswEvents.fsw = TFSWNum::FSW_CONFIRM;
-			if((key_reg >> FSW_UP_POS) & 0x1) fswEvents.fsw = TFSWNum::FSW_UP;
-
-
+			if((key_reg >> FSW_DOWN_POS) & 0x1)
+				fswEvents.fsw = TFSWNum::FSW_DOWN;
+			if((key_reg >> FSW_CONFIRM_POS) & 0x1)
+				fswEvents.fsw = TFSWNum::FSW_CONFIRM;
+			if((key_reg >> FSW_UP_POS) & 0x1)
+				fswEvents.fsw = TFSWNum::FSW_UP;
 
 			if(fswEvents.fsw != TFSWNum::FSW_NONE)	// press in
 			{
 				if(fswEvents.fsw != holdedFsw)
 				{
-					if(UITask) UITask->fswSinglePressed(fswEvents);
+					if(UITask)
+						UITask->fswSinglePressed(fswEvents);
 
 					TIM_ClearFlag(TIM3, TIM_FLAG_Update);
 					TIM_SetCounter(TIM3, sys_para[System::FSW_SPEED] * (8000.0f / 127.0f) + 55000);
@@ -226,7 +232,8 @@ void ISR_buttons_read()
 				{
 					TFswEvents prevFswEvents;
 					prevFswEvents.fsw = holdedFsw;
-					if(UITask) UITask->fswDualPressed(prevFswEvents);
+					if(UITask)
+						UITask->fswDualPressed(prevFswEvents);
 
 					TIM_Cmd(TIM3, DISABLE);
 				}
@@ -243,7 +250,8 @@ void ISR_fsw_hold_timer()
 	{
 		TFswEvents fswEvents;
 		fswEvents.fsw = holdedFsw;
-		if(UITask) UITask->fswDualHolded(fswEvents);
+		if(UITask)
+			UITask->fswDualHolded(fswEvents);
 	}
 	TIM_SetCounter(TIM3, 0);
 	TIM_Cmd(TIM3, DISABLE);

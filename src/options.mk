@@ -4,9 +4,9 @@ SDK_DIR=$(SRC_DIR)/../../SDK_embedded
 
 PLATFORM=PANGEA_MINI
 
-FIRMWARE_VER=2.01.07
+FIRMWARE_VER=2.01.08
 
-MODIFICATION=STEREO
+MODIFICATION=DEV_BOARD
 
 # Standalone SHARC hardware bring-up: STM32 configures the codec but does not
 # boot SHARC, stream presets, wait for the DSP ready handshake, or run its SPI task.
@@ -21,6 +21,9 @@ ifeq ($(MODIFICATION), MONO)
 else ifeq ($(MODIFICATION), STEREO)
 	HARDWARE_DEFS+=-D__STEREO_MOD__ -DAMT_DEV_ID=6
 	DEV_DESCRIPTION=\"cp100fxs\"
+else ifeq ($(MODIFICATION), DEV_BOARD)
+	HARDWARE_DEFS+=-D__MONO_MOD__ -D__DEV_BOARD__  -DAMT_DEV_ID=5
+	DEV_DESCRIPTION=\"cp100fx\"
 endif
 
 #PLL_N=480

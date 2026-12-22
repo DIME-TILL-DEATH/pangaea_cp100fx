@@ -7,43 +7,57 @@
 #include "io_task.h"
 #include "sdtest_task.h"
 
+#ifdef __DEV_BOARD__
+	TControlPin pinEncA = {GPIOC, GPIO_Pin_4};
+	TControlPin pinEncB = {GPIOC, GPIO_Pin_5};
+	TControlPin pinEncButton = {GPIOC, GPIO_Pin_6};
+
+	TExtiLine extiEncA = {EXTI_PortSourceGPIOC, EXTI_PinSource4, EXTI_Line4};
+	TExtiLine extiEncB = {EXTI_PortSourceGPIOC, EXTI_PinSource5, EXTI_Line5};
+	TExtiLine extiEncButton = {EXTI_PortSourceGPIOC, EXTI_PinSource6, EXTI_Line6};
+#else
+	TControlPin pinEncA = {GPIOC, GPIO_Pin_13};
+	TControlPin pinEncB = {GPIOC, GPIO_Pin_14};
+	TControlPin pinEncButton = {GPIOC, GPIO_Pin_15};
+
+	TExtiLine extiEncA = {EXTI_PortSourceGPIOC, EXTI_PinSource13, EXTI_Line13};
+	TExtiLine extiEncB = {EXTI_PortSourceGPIOC, EXTI_PinSource14, EXTI_Line14};
+	TExtiLine extiEncButton = {EXTI_PortSourceGPIOC, EXTI_PinSource15, EXTI_Line15};
+#endif
+
+TControlPin pinSdDetect = {GPIOA, GPIO_Pin_8};
+TExtiLine extiSdDetect = {EXTI_PortSourceGPIOA, EXTI_PinSource8, EXTI_Line8};
+
+TControlPin pinSerTx = {GPIOB, GPIO_Pin_10};
+TControlPin pinSerCk = {GPIOB, GPIO_Pin_12};
+
 void HW_GpioInit()
 {
 	RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOA|RCC_AHB1Periph_GPIOB|RCC_AHB1Periph_GPIOC, ENABLE);
 	RCC_APB2PeriphClockCmd(RCC_APB2Periph_SYSCFG, ENABLE);
 
 	GPIO_InitTypeDef GPIO_InitStructure;
-
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_9;           // DSP feedback
 	GPIO_InitStructure.GPIO_Speed = GPIO_High_Speed;
 	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IN;
 	GPIO_InitStructure.GPIO_OType = GPIO_OType_PP;
 	GPIO_InitStructure.GPIO_PuPd = GPIO_PuPd_UP;
-	GPIO_Init(GPIOB, &GPIO_InitStructure);
 
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_8; // SD_detect
+	GPIO_InitStructure.GPIO_Pin = pinSdDetect.pin;
 	GPIO_Init(GPIOA, &GPIO_InitStructure);
 
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_13|GPIO_Pin_14|GPIO_Pin_15; // Encoder
+	GPIO_InitStructure.GPIO_Pin = pinEncA.pin | pinEncB.pin | pinEncButton.pin; // Encoder
 	GPIO_Init(GPIOC, &GPIO_InitStructure);
 
 	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_OUT;
 
-	GPIO_ResetBits(GPIOA, GPIO_Pin_10);
-	GPIO_ResetBits(GPIOA, GPIO_Pin_0);
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_0|GPIO_Pin_10 /*| GPIO_Pin_13 | GPIO_Pin_14*/; // reset_dsp | reset_codec
-	GPIO_Init(GPIOA, &GPIO_InitStructure);                   // SWD pins
-
 	GPIO_SetBits(GPIOC, GPIO_Pin_4);
-	GPIO_SetBits(GPIOC, GPIO_Pin_6);
-	GPIO_SetBits(GPIOC, GPIO_Pin_7);
 	GPIO_ResetBits(GPIOC, GPIO_Pin_5);
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_4|GPIO_Pin_5|GPIO_Pin_6|GPIO_Pin_7; // Key_reg_sc | LED4 green | Pot cs | codec_cs
+	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_4|GPIO_Pin_5; // Key_reg_sc | LED4 green |
 	GPIO_Init(GPIOC, &GPIO_InitStructure);
 
 	GPIO_ResetBits(GPIOB, GPIO_Pin_11);
 	GPIO_ResetBits(GPIOB, GPIO_Pin_14);
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_8|GPIO_Pin_11|GPIO_Pin_14; // No select | LED3 green | LED4 red
+	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_11|GPIO_Pin_14; // LED3 green | LED4 red
 	GPIO_Init(GPIOB, &GPIO_InitStructure);
 
 	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_3|GPIO_Pin_4|GPIO_Pin_15; // key_usart | key_usart | I2S3ws
@@ -56,11 +70,6 @@ void HW_GpioInit()
 
 	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_2|GPIO_Pin_3; // SPI2
 	GPIO_Init(GPIOC, &GPIO_InitStructure);
-
-	GPIO_SetBits(GPIOA, GPIO_Pin_1);
-	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_OUT;
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_1; //  dsp_cs
-	GPIO_Init(GPIOA, &GPIO_InitStructure);
 
 	GPIO_PinAFConfig(GPIOB, GPIO_PinSource13, GPIO_AF_SPI2);
 	GPIO_PinAFConfig(GPIOC, GPIO_PinSource2, GPIO_AF_SPI2);
@@ -85,35 +94,42 @@ void HW_ExtiInit()
 
 	EXTI_InitTypeDef EXTI_InitStruct;
 
-	SYSCFG_EXTILineConfig(EXTI_PortSourceGPIOA, EXTI_PinSource8);
-	SYSCFG_EXTILineConfig(EXTI_PortSourceGPIOB, EXTI_PinSource9);
-	SYSCFG_EXTILineConfig(EXTI_PortSourceGPIOC, EXTI_PinSource13);
-	SYSCFG_EXTILineConfig(EXTI_PortSourceGPIOC, EXTI_PinSource14);
+
+	SYSCFG_EXTILineConfig(extiEncA.portSource, extiEncA.pinSource);
+	SYSCFG_EXTILineConfig(extiEncB.portSource, extiEncB.pinSource);
+#ifdef __DEV_BOARD__
+	SYSCFG_EXTILineConfig(EXTI_PortSourceGPIOC, EXTI_PinSource6);
+#else
+	// TODO: why not working with struct? NVIC don't calling
 	SYSCFG_EXTILineConfig(EXTI_PortSourceGPIOC, EXTI_PinSource15);
+#endif
 
 	EXTI_InitStruct.EXTI_Mode = EXTI_Mode_Interrupt;
 	EXTI_InitStruct.EXTI_Trigger = EXTI_Trigger_Falling;
 	EXTI_InitStruct.EXTI_LineCmd = ENABLE;
 
-	// wait sharc?
-	EXTI_InitStruct.EXTI_Line = EXTI_Line9;
+	EXTI_InitStruct.EXTI_Line = extiEncB.line;
 	EXTI_Init(&EXTI_InitStruct);
 
-	EXTI_InitStruct.EXTI_Line = EXTI_Line14;
+	EXTI_InitStruct.EXTI_Line = extiEncButton.line;
 	EXTI_Init(&EXTI_InitStruct);
 
-	EXTI_InitStruct.EXTI_Line = EXTI_Line15;
-	EXTI_Init(&EXTI_InitStruct);
-
+	SYSCFG_EXTILineConfig(extiSdDetect.portSource, extiSdDetect.pinSource);
 	EXTI_InitStruct.EXTI_Trigger = EXTI_Trigger_Rising_Falling;
-	EXTI_InitStruct.EXTI_Line = EXTI_Line8;
+	EXTI_InitStruct.EXTI_Line = extiSdDetect.line;
 	EXTI_Init(&EXTI_InitStruct);
 
 	NVIC_InitTypeDef NVIC_InitStructure;
 
+#ifdef __DEV_BOARD__
+	NVIC_InitStructure.NVIC_IRQChannel = EXTI9_5_IRQn;
+	NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = NVIC_PRIORITY_ENCODER_READ;
+	NVIC_Init(&NVIC_InitStructure);
+#else __DEV_BOARD__
 	NVIC_InitStructure.NVIC_IRQChannel = EXTI15_10_IRQn;
 	NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = NVIC_PRIORITY_ENCODER_READ;
 	NVIC_Init(&NVIC_InitStructure);
+#endif
 }
 
 void HW_AdcPinInit()
@@ -185,7 +201,7 @@ void HW_PortBConf(uint8_t mode)
 	if(mode)
 	{
 		GPIO_InitStructure.GPIO_Mode = GPIO_Mode_AF;  //sd | clk
-		GPIO_InitStructure.GPIO_Pin = GPIO_Pin_10 | GPIO_Pin_12;
+		GPIO_InitStructure.GPIO_Pin = pinSerTx.pin | pinSerCk.pin;
 		GPIO_Init(GPIOB, &GPIO_InitStructure);
 
 		GPIO_PinAFConfig(GPIOB, GPIO_PinSource10, GPIO_AF_USART3);
@@ -194,20 +210,33 @@ void HW_PortBConf(uint8_t mode)
 	else
 	{
 		GPIO_InitStructure.GPIO_Mode = GPIO_Mode_OUT;  //sd | clk
-		GPIO_InitStructure.GPIO_Pin = GPIO_Pin_10 | GPIO_Pin_12;
+		GPIO_InitStructure.GPIO_Pin = pinSerTx.pin | pinSerCk.pin;
 		GPIO_Init(GPIOB, &GPIO_InitStructure);
 	}
 }
 
 //======================================ISR=============================
-extern "C" void EXTI15_10_IRQHandler()
+extern "C" void EXTI9_5_IRQHandler()
 {
-	if(EXTI_GetITStatus(EXTI_Line8))
+	if(EXTI_GetITStatus(extiSdDetect.line))
 	{
-		EXTI_ClearITPendingBit(EXTI_Line8);
+		EXTI_ClearITPendingBit(extiSdDetect.line);
 
 		if(SDTestTask) SDTestTask->Give();
 	}
 
 	ISR_encoder_read();
 }
+
+extern "C" void EXTI15_10_IRQHandler()
+{
+	if(EXTI_GetITStatus(extiSdDetect.line))
+	{
+		EXTI_ClearITPendingBit(extiSdDetect.line);
+
+		if(SDTestTask) SDTestTask->Give();
+	}
+
+	ISR_encoder_read();
+}
+

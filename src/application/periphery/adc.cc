@@ -70,7 +70,7 @@ void ADC_SetState(uint8_t state)
 		NVIC_InitStructure.NVIC_IRQChannelSubPriority = 0;
 
 		NVIC_InitStructure.NVIC_IRQChannel = ADC_IRQn;
-		NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = 5;
+		NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = 10;
 		NVIC_Init(&NVIC_InitStructure);
 
 		ADC_ITConfig(ADC1, ADC_IT_EOC, ENABLE);

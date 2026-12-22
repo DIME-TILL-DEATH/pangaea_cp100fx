@@ -21,6 +21,7 @@ TMidiTask *MidiTask = nullptr;
 TMidiTask::TMidiTask() :
 		TTask()
 {
+
 }
 
 void TMidiTask::uartSend(uint8_t val)
@@ -224,6 +225,7 @@ uint8_t midi_clk_pos = 0;
 volatile uint8_t sysEx_fl = 0;
 void ISR_midi_recieve()
 {
+	volatile uint16_t errors = USART1->SR; // Drop errors flags
 	uint8_t uart_buf = USART1->DR; // auto drop USART_IT_RXNE
 	if(!MidiTask) return;
 
@@ -235,28 +237,31 @@ void ISR_midi_recieve()
 		return;
 	}
 
-	if(uart_buf == Midi::MIDI_STATUS_TIMING_CLOCK)
+	if(uart_buf >= Midi::MIDI_STATUS_TIMING_CLOCK)
 	{
-		if(sys_para[System::TAP_TYPE] == System::TAP_TYPE_GLOBAL_MIDI)
+		//SYSTEM REAL-TIME do not drop running status, don't process them
+		if(uart_buf == Midi::MIDI_STATUS_TIMING_CLOCK)
 		{
-			TIM14->CR1 &= (uint16_t)~TIM_CR1_CEN;
-
-			if((TIM14->CNT < 60000 * 100 / System::minBpm / 24) &&
-					(TIM14->CNT > 60000 * 100 / System::maxBpm / 24))
+			if(sys_para[System::TAP_TYPE] == System::TAP_TYPE_GLOBAL_MIDI)
 			{
-				midi_clk_buf[midi_clk_pos++] = TIM14->CNT;
-			}
-			TIM14->CNT = 0;
-			TIM14->CR1 |= TIM_CR1_CEN;
+				TIM14->CR1 &= (uint16_t)~TIM_CR1_CEN;
 
-			if(midi_clk_pos == clk_data_size)
-			{
-				midi_clk_pos = 0;
-				kgp_sdk_libc::memcpy(midi_clk_data, midi_clk_buf, clk_data_size * sizeof(uint16_t));
-				ControllersTask->midiCalcTempo(midi_clk_data, clk_data_size);
+				if((TIM14->CNT < 60000 * 100 / System::minBpm / 24) &&
+						(TIM14->CNT > 60000 * 100 / System::maxBpm / 24))
+				{
+					midi_clk_buf[midi_clk_pos++] = TIM14->CNT;
+				}
+				TIM14->CNT = 0;
+				TIM14->CR1 |= TIM_CR1_CEN;
+
+				if(midi_clk_pos == clk_data_size)
+				{
+					midi_clk_pos = 0;
+					kgp_sdk_libc::memcpy(midi_clk_data, midi_clk_buf, clk_data_size * sizeof(uint16_t));
+					ControllersTask->midiCalcTempo(midi_clk_data, clk_data_size);
+				}
 			}
 		}
-
 		MidiTask->uartSend(uart_buf);
 		return;
 	}
@@ -266,6 +271,7 @@ void ISR_midi_recieve()
 	{
 		sysEx_fl = 1;
 		MidiTask->uartSend(uart_buf);
+
 	}
 	else
 	{

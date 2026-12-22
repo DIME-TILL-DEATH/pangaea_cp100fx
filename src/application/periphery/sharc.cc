@@ -1,6 +1,7 @@
-#include <eeprom.h>
 #include "sharc.h"
 
+#include "gpio.h"
+#include "eeprom.h"
 #include "periphery.h"
 #include "serial.h"
 
@@ -9,6 +10,18 @@
 #include "modules.h"
 
 #include "bitmaps.h"
+
+#ifdef __DEV_BOARD__
+	TControlPin pinAdspRdy = {GPIOC, GPIO_Pin_15};
+	TExtiLine extiAdspRdy = {EXTI_PortSourceGPIOC, EXTI_PinSource15, EXTI_Line15};
+	TControlPin pinAdspReset = {GPIOC, GPIO_Pin_0};
+	TControlPin pinAdspCs = {GPIOB, GPIO_Pin_14};
+#else
+	TControlPin pinAdspRdy = {GPIOB, GPIO_Pin_9};
+	TExtiLine extiAdspRdy = {EXTI_PortSourceGPIOB, EXTI_PinSource9, EXTI_Line9};
+	TControlPin pinAdspReset = {GPIOA, GPIO_Pin_0};
+	TControlPin pinAdspCs = {GPIOA, GPIO_Pin_1};
+#endif
 
 void SHARC_SpiInit(TSharcSpiMode mode)
 {
@@ -46,9 +59,40 @@ void SHARC_SpiInit(TSharcSpiMode mode)
 
 void SHARC_StartupLoad()
 {
+	RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOA|RCC_AHB1Periph_GPIOB|RCC_AHB1Periph_GPIOC, ENABLE);
+	RCC_APB2PeriphClockCmd(RCC_APB2Periph_SYSCFG, ENABLE);
+
+	GPIO_InitTypeDef GPIO_InitStructure;
+
+	GPIO_InitStructure.GPIO_Pin = pinAdspRdy.pin;           // DSP feedback
+	GPIO_InitStructure.GPIO_Speed = GPIO_High_Speed;
+	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IN;
+	GPIO_InitStructure.GPIO_OType = GPIO_OType_PP;
+	GPIO_InitStructure.GPIO_PuPd = GPIO_PuPd_UP;
+	GPIO_Init(pinAdspRdy.port, &GPIO_InitStructure);
+
+	SYSCFG_EXTILineConfig(extiAdspRdy.portSource, extiAdspRdy.pinSource);
+
+	EXTI_InitTypeDef EXTI_InitStruct;
+	EXTI_InitStruct.EXTI_Mode = EXTI_Mode_Interrupt;
+	EXTI_InitStruct.EXTI_Trigger = EXTI_Trigger_Falling;
+	EXTI_InitStruct.EXTI_LineCmd = ENABLE;
+	EXTI_InitStruct.EXTI_Line = extiAdspRdy.line;// wait sharc?
+	EXTI_Init(&EXTI_InitStruct);
+
+
+	GPIO_InitStructure.GPIO_Pin = pinAdspReset.pin;
+	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_OUT;
+	GPIO_Init(pinAdspReset.port, &GPIO_InitStructure);
+	GPIO_ResetBits(pinAdspReset.port, pinAdspReset.pin);
+
+	GPIO_InitStructure.GPIO_Pin = pinAdspCs.pin; //  dsp_cs
+	GPIO_Init(pinAdspCs.port, &GPIO_InitStructure);
+	GPIO_SetBits(pinAdspCs.port, pinAdspCs.pin);
+
 	SPI_NSSInternalSoftwareConfig(SPI2, SPI_NSSInternalSoft_Reset);
 	SHARC_SendData(0);
-	GPIO_SetBits(GPIOA, GPIO_Pin_0);	//reset pin
+	GPIO_SetBits(pinAdspReset.port, pinAdspReset.pin);	//reset pin
 
 	for(size_t i = 0; i<3; i++)
 		SHARC_SendData(0);
@@ -87,8 +131,8 @@ void SHARC_StartupLoad()
 
 void SHARC_WaitForReady()
 {
-	while(EXTI_GetITStatus(EXTI_Line9) == RESET);
-	EXTI_ClearITPendingBit (EXTI_Line9);
+	while(EXTI_GetITStatus(extiAdspRdy.line) == RESET);
+	EXTI_ClearITPendingBit(extiAdspRdy.line);
 }
 
 void SHARC_SendData(uint16_t data)
@@ -102,7 +146,7 @@ void SHARC_LoadAllData()
 	uint32_t buf;
 	uint8_t loadProgress = 0;
 
-	GPIO_ResetBits(GPIOA, GPIO_Pin_1);
+	GPIO_ResetBits(pinAdspCs.port, pinAdspCs.pin);
 	for(uint8_t i = 0; i<99; i++)
 	{
 		if(EEPROM_LoadPreset(i, &currentPreset))
@@ -170,14 +214,14 @@ void SHARC_LoadAllData()
 
 	while(!SPI_I2S_GetFlagStatus(SPI2, SPI_I2S_FLAG_TXE));
 	while(SPI_I2S_GetFlagStatus(SPI2, SPI_I2S_FLAG_BSY));
-	GPIO_SetBits(GPIOA, GPIO_Pin_1);
+	GPIO_SetBits(pinAdspCs.port, pinAdspCs.pin);
 }
 
 void DSP_SendParameter(dsp_module_address_t module_address, uint8_t parameter_address, uint8_t value)
 {
 	SHARC_WaitForReady();
 
-	GPIO_ResetBits(GPIOA, GPIO_Pin_1);
+	GPIO_ResetBits(pinAdspCs.port, pinAdspCs.pin);
 
 	SHARC_SendData(parameter_address | value << 8);
 	SHARC_SendData(module_address);
@@ -185,7 +229,7 @@ void DSP_SendParameter(dsp_module_address_t module_address, uint8_t parameter_ad
 	while(!SPI_I2S_GetFlagStatus(SPI2, SPI_I2S_FLAG_TXE));
 
 	while(SPI_I2S_GetFlagStatus(SPI2, SPI_I2S_FLAG_BSY));
-	GPIO_SetBits(GPIOA, GPIO_Pin_1);
+	GPIO_SetBits(pinAdspCs.port, pinAdspCs.pin);
 }
 
 void DSP_SendPrimaryData(uint8_t* cabMainData, uint8_t* cabAuxData, Preset::TModulesData* modulesData, uint8_t presetNum) // (0, presetNum, 0
@@ -193,7 +237,7 @@ void DSP_SendPrimaryData(uint8_t* cabMainData, uint8_t* cabAuxData, Preset::TMod
 	if(!modulesData) return;
 	SHARC_WaitForReady();
 
-	GPIO_ResetBits(GPIOA, GPIO_Pin_1);
+	GPIO_ResetBits(pinAdspCs.port, pinAdspCs.pin);
 
 	SHARC_SendData(presetNum);
 	SHARC_SendData(DSP_ADDRESS_CAB_DATA_PRIMARY);
@@ -253,7 +297,7 @@ void DSP_SendPrimaryData(uint8_t* cabMainData, uint8_t* cabAuxData, Preset::TMod
 
 	while(!SPI_I2S_GetFlagStatus(SPI2, SPI_I2S_FLAG_TXE));
 	while(SPI_I2S_GetFlagStatus(SPI2, SPI_I2S_FLAG_BSY));
-	GPIO_SetBits(GPIOA, GPIO_Pin_1);
+	GPIO_SetBits(pinAdspCs.port, pinAdspCs.pin);
 }
 
 void DSP_SendCab2Data(uint8_t* data, uint8_t presetNum)
@@ -262,7 +306,7 @@ void DSP_SendCab2Data(uint8_t* data, uint8_t presetNum)
 
 	SHARC_WaitForReady();
 
-	GPIO_ResetBits(GPIOA, GPIO_Pin_1);
+	GPIO_ResetBits(pinAdspCs.port, pinAdspCs.pin);
 
 	SHARC_SendData(presetNum);
 	SHARC_SendData(DSP_ADDRESS_CAB_DATA_SECONDARY);
@@ -288,5 +332,5 @@ void DSP_SendCab2Data(uint8_t* data, uint8_t presetNum)
 
 	while(!SPI_I2S_GetFlagStatus(SPI2, SPI_I2S_FLAG_TXE));
 	while(SPI_I2S_GetFlagStatus(SPI2, SPI_I2S_FLAG_BSY));
-	GPIO_SetBits(GPIOA, GPIO_Pin_1);
+	GPIO_SetBits(pinAdspCs.port, pinAdspCs.pin);
 }

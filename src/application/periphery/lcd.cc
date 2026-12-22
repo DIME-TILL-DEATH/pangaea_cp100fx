@@ -1,42 +1,54 @@
-#include <bitmaps.h>
-#include <eeprom.h>
 #include "lcd.h"
 
+#include "eeprom.h"
 #include "periphery.h"
 #include "gpio.h"
 
+#include "bitmaps.h"
 #include "preset.h"
 #include "system.h"
 
+#ifdef __DEV_BOARD__
+	TControlPin pinOledDC = {GPIOB, GPIO_Pin_0};
+	TControlPin pinOledCS = {GPIOB, GPIO_Pin_1};
+	TControlPin pinOledReset = {GPIOA, GPIO_Pin_10};
+#else
+	TControlPin pinOledDC = {GPIOB, GPIO_Pin_0};
+	TControlPin pinOledCS = {GPIOB, GPIO_Pin_1};
+	TControlPin pinOledReset = {GPIOB, GPIO_Pin_15};
+#endif
 
-uint8_t oled_ini[30] =
-{0xae, 0xd5, 0xa0, 0xa8, 0x1f, 0xd3, 0x00, 0xad, 0x8e, 0xd8, 0x05, 0xa0, 0xc8, 0xda, 0x12, 0x91, 0x3f, 0x3f, 0x3f, 0x3f,
-		0x81, 0x7f, 0xd9, 0xd2, 0xdb, 0x34, 0xa6, 0xa4, 0xc0, 0xaf};
-uint8_t led_buf[3];
+uint8_t oled_ini[30] = {
+		0xae, 0xd5, 0xa0, 0xa8, 0x1f, 0xd3, 0x00, 0xad, 0x8e,
+		0xd8, 0x05, 0xa0, 0xc8, 0xda, 0x12, 0x91, 0x3f, 0x3f,
+		0x3f, 0x3f, 0x81, 0x7f, 0xd9, 0xd2, 0xdb, 0x34, 0xa6,
+		0xa4, 0xc0, 0xaf};
 
 void LCD_Init(void)
 {
 	RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOB | RCC_AHB1Periph_GPIOA | RCC_AHB1Periph_GPIOC, ENABLE);
 	GPIO_InitTypeDef GPIO_InitStructure;
-	GPIO_SetBits(GPIOB, GPIO_Pin_0);
-	GPIO_SetBits(GPIOB, GPIO_Pin_1);
-	GPIO_SetBits(GPIOB, GPIO_Pin_12);
-	GPIO_SetBits(GPIOC, GPIO_Pin_6);
-	GPIO_ResetBits(GPIOB, GPIO_Pin_15);
 
 	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_OUT;
 	GPIO_InitStructure.GPIO_OType = GPIO_OType_PP;
 	GPIO_InitStructure.GPIO_PuPd = GPIO_PuPd_NOPULL;
 	GPIO_InitStructure.GPIO_Speed = GPIO_High_Speed;
 
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_1 | GPIO_Pin_0 |  // oled_cs | oled_d/c
-			GPIO_Pin_15;             //  reset_oled
-	GPIO_Init(GPIOB, &GPIO_InitStructure);
+	GPIO_InitStructure.GPIO_Pin = pinOledReset.pin;
+	GPIO_Init(pinOledReset.port, &GPIO_InitStructure);
 
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_6;             //Pot_cs
-	GPIO_Init(GPIOC, &GPIO_InitStructure);
+	GPIO_InitStructure.GPIO_Pin = pinOledDC.pin | pinOledCS.pin;
+	GPIO_Init(pinOledDC.port, &GPIO_InitStructure);
+
+	GPIO_InitStructure.GPIO_Pin = pinOledCS.pin;
+	GPIO_Init(pinOledCS.port, &GPIO_InitStructure);
 
 	HW_PortBConf(1);
+
+	GPIO_SetBits(pinOledDC.port, pinOledDC.pin);
+	GPIO_SetBits(pinOledCS.port, pinOledCS.pin);
+
+	GPIO_ResetBits(pinOledReset.port, pinOledReset.pin);
 
 	USART_InitTypeDef USART_InitStructure;
 	USART_ClockInitTypeDef USART_ClockStructure;
@@ -62,7 +74,7 @@ void LCD_Init(void)
 	USART_Cmd(USART3, ENABLE);
 
 	HW_Delay(0x6ff);
-	GPIO_SetBits(GPIOB, GPIO_Pin_15);
+	GPIO_SetBits(pinOledReset.port, pinOledReset.pin);
 	HW_Delay(0x6ff);
 
 	if(disp_orient)
@@ -75,17 +87,10 @@ void LCD_Init(void)
 
 	LCD_Clear();
 }
-//
-//void LCD_SendData(uint32_t dat)
-//{
-//	while(!USART_GetFlagStatus(USART3, USART_FLAG_TXE));
-//	USART_SendData(USART3, __RBIT(dat) >> 24);
-//	while(!USART_GetFlagStatus(USART3, USART_FLAG_TC));
-//}
 
 void LCD_WriteData(uint32_t data, uint16_t count)
 {
-	GPIO_ResetBits(GPIOB, CS);
+	GPIO_ResetBits(pinOledCS.port, pinOledCS.pin);
 
 	for(uint8_t i = 0; i < count; i++)
 	{
@@ -94,12 +99,12 @@ void LCD_WriteData(uint32_t data, uint16_t count)
 		while(!USART_GetFlagStatus(USART3, USART_FLAG_TC));
 	}
 
-	GPIO_SetBits(GPIOB, CS);
+	GPIO_SetBits(pinOledCS.port, pinOledCS.pin);
 }
 
 void LCD_WriteData(const uint8_t* data_ptr, uint16_t dataSize)
 {
-	GPIO_ResetBits(GPIOB, CS);
+	GPIO_ResetBits(pinOledCS.port, pinOledCS.pin);
 
 	for(uint8_t i = 0; i < dataSize; i++)
 	{
@@ -107,18 +112,18 @@ void LCD_WriteData(const uint8_t* data_ptr, uint16_t dataSize)
 		USART_SendData(USART3, __RBIT(data_ptr[i]) >> 24);
 		while(!USART_GetFlagStatus(USART3, USART_FLAG_TC));
 	}
-	GPIO_SetBits(GPIOB, CS);
+	GPIO_SetBits(pinOledCS.port, pinOledCS.pin);
 }
 
 void LCD_WriteInstruction(uint32_t instr)
 {
-	GPIO_ResetBits(GPIOB, RS);
-	GPIO_ResetBits(GPIOB, CS);
+	GPIO_ResetBits(pinOledDC.port, pinOledDC.pin);
+	GPIO_ResetBits(pinOledCS.port, pinOledCS.pin);
 	while(!USART_GetFlagStatus(USART3, USART_FLAG_TXE));
 	USART_SendData(USART3, __RBIT(instr) >> 24);
 	while(!USART_GetFlagStatus(USART3, USART_FLAG_TC));
-	GPIO_SetBits(GPIOB, CS);
-	GPIO_SetBits(GPIOB, RS);
+	GPIO_SetBits(pinOledCS.port, pinOledCS.pin);
+	GPIO_SetBits(pinOledDC.port, pinOledDC.pin);
 }
 
 void LCD_SetPageAddress(unsigned char add)

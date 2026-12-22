@@ -14,26 +14,18 @@
 
 void display_start(uint8_t num)
 {
-//	uint16_t a = 0;
 	if(!num)
 	{
 		for(uint8_t j = 0; j < 4; j++)
 		{
-//			LCD_SetColumnAddress(27);
 			LCD_SetColumnAddress(0);
 			LCD_SetPageAddress(j);
-			GPIO_ResetBits(GPIOB, CS);
-			GPIO_ResetBits(GPIOB, GPIO_Pin_12);
-			GPIO_SetBits(GPIOB, RS);
-//			for(uint8_t i = 0; i < 75; i++)
-//			for(uint8_t i = 0; i < 128; i++)
-//			{
-//				LCD_WriteData(amt_logo[i]);
-////				if(a > 299)
-//					break;
-//			}
+			GPIO_ResetBits(pinOledCS.port, pinOledCS.pin);
+			GPIO_ResetBits(pinSerCk.port, pinSerCk.pin);
+			GPIO_SetBits(pinOledDC.port, pinOledDC.pin);
+
 			LCD_WriteData(&amt_logo[j * LCD_SCREEN_WIDTH], LCD_SCREEN_WIDTH);
-			GPIO_SetBits(GPIOB, CS);
+			GPIO_SetBits(pinOledCS.port, pinOledCS.pin);
 		}
 	}
 	else
@@ -155,7 +147,7 @@ void checkbox(uint8_t x, uint8_t y, uint8_t val)
 {
 	LCD_SetPageAddress(y);
 	LCD_SetColumnAddress(x);
-	GPIO_ResetBits(GPIOB, CS);
+	GPIO_ResetBits(pinOledCS.port, pinOledCS.pin);
 	for(uint8_t i = 0; i < 7; i++)
 	{
 		if(!i || (i == 6))
@@ -163,14 +155,14 @@ void checkbox(uint8_t x, uint8_t y, uint8_t val)
 		else
 			LCD_WriteData((val * 0xfe) | 0x82);
 	}
-	GPIO_SetBits(GPIOB, CS);
+	GPIO_SetBits(pinOledCS.port, pinOledCS.pin);
 }
 
 void ind_foot_proc(uint8_t col, uint8_t val)
 {
 	LCD_SetPageAddress(3);
 	LCD_SetColumnAddress(col);
-	GPIO_ResetBits(GPIOB, CS);
+	GPIO_ResetBits(pinOledCS.port, pinOledCS.pin);
 	for(uint8_t i = 0; i < 7; i++)
 	{
 		if(!i || (i == 6))
@@ -178,7 +170,7 @@ void ind_foot_proc(uint8_t col, uint8_t val)
 		else
 			LCD_WriteData((val * 0xfe) | 0x82);
 	}
-	GPIO_SetBits(GPIOB, CS);
+	GPIO_SetBits(pinOledCS.port, pinOledCS.pin);
 }
 
 void fsw_ind(uint8_t num, uint8_t pressState, uint8_t holdState)
@@ -415,7 +407,7 @@ void progress_bar(uint8_t col, uint8_t pag, uint32_t val)
 {
 	LCD_SetColumnAddress(col);
 	LCD_SetPageAddress(pag);
-	GPIO_ResetBits(GPIOB, CS);
+	GPIO_ResetBits(pinOledCS.port, pinOledCS.pin);
 	uint8_t width = 50;
 	for(uint8_t i = 0; i<50; i++)
 	{
@@ -424,7 +416,7 @@ void progress_bar(uint8_t col, uint8_t pag, uint32_t val)
 		else
 			LCD_WriteData(0x42);
 	}
-	GPIO_SetBits(GPIOB, CS);
+	GPIO_SetBits(pinOledCS.port, pinOledCS.pin);
 }
 
 void vol_indicator(uint8_t xPos, uint8_t indLength, uint32_t indLValue, uint32_t indRValue, TIndicatorType indicatorType, uint8_t* volIndPar_ptr)
