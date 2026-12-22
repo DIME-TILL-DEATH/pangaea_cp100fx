@@ -3,7 +3,7 @@
 ## Start here
 1. Read this file.
 2. Read [Handoff.md](Handoff.md) for current state, blockers and next task.
-3. Read [README.md](README.md) for project purpose, architecture and links to the SHARC DSP repository.
+3. Read [README.md](README.md) for project purpose, architecture and build variants.
 4. Before changing behavior, inspect the current implementation and its callers. This handoff is not a substitute for source review.
 
 ## Project boundaries
@@ -15,9 +15,11 @@ The SHARC firmware is maintained separately:
 - Do not silently change one side of a shared protocol. Document both ends and keep implementations compatible.
 
 ## Current development priority
-The immediate system-level priority is validating the physical audio path on SHARC (AK4621 ADC → SHARC → AK4621 DAC). The SHARC dev branch currently has a standalone bring-up mode that does not use the normal STM32 preset/SPI handshake.
+The current hardware bring-up workflow is selected by `MODIFICATION=DEV_BOARD` in `src/options.mk`. Do not add a separate STM32 standalone flag.
 
-The current STM32 dev startup still performs SHARC_StartupLoad(), CODEC_Start(), then SHARC_LoadAllData(). The latter waits for falling-edge ready events on PB9. The standalone SHARC bring-up does not generate those events. Treat this as a known integration incompatibility and verify the actual firmware image on the bench before assuming normal STM32 startup can proceed. Do not work around it by removing waits or changing pin behavior without understanding both sides.
+In DEV_BOARD, SHARC firmware is loaded and started directly from CCES through the programmer. The SHARC firmware has its own `CP100FX_STANDALONE_BRINGUP=1` build option. STM32 initializes its available peripherals and configures AK4621 through SPI2, but must not reset or boot SHARC, wait for its READY handshake, stream preset/cabinet/IR/module data, or send runtime SPI commands to DSP.
+
+STEREO and MONO retain the normal STM32-controlled SHARC boot and SPI protocol. Keep these paths unchanged unless explicitly requested.
 
 Do not start new DSP effects or broad refactoring unless explicitly requested. Prefer the smallest coherent change needed to unblock and verify the current hardware stage.
 
@@ -25,11 +27,10 @@ Do not start new DSP effects or broad refactoring unless explicitly requested. P
 - src/application/main.cc — startup order and FreeRTOS task creation.
 - src/application/periphery/sharc.cc — SHARC reset/loader, ready handshake and SPI data/parameter transfers.
 - src/application/periphery/codec.cc — AK4621 power-up and register writes.
-- src/application/periphery/gpio.cc — pin configuration; PB9 is the SHARC feedback/ready input.
+- src/application/periphery/gpio.cc — pin configuration; DEV_BOARD PB14 is SHARC CS and must remain inactive during codec-only SPI use.
 - src/application/tasks/sharc_task.cc — queued runtime commands to SHARC.
 - src/application/system.h and related system files — system parameters and configuration.
-- src/options.mk — target platform, firmware version, mono/stereo build selection and FreeRTOS options.
-- scripts/ — linker/build support.
+- src/options.mk — target platform, firmware version, hardware variant and FreeRTOS options.
 
 ## Engineering rules
 - Preserve project conventions and avoid unrelated formatting or refactoring.
