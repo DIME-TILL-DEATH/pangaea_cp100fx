@@ -22,6 +22,18 @@ STM32 управляет UI, хранением пресетов/настрое�
 
 Режимы `STEREO` и `MONO` сохраняют штатную последовательность STM32-controlled SHARC boot/data transfer. Выбор варианта устройства делается только через `MODIFICATION` в `src/options.mk`.
 
+## DEV_BOARD PN_EB_V1A pin mapping
+
+The DEV_BOARD pin assignments in `sharc.cc`, `codec.cc` and `gpio.cc` match the supplied PN_EB_V1A schematic:
+
+- SHARC READY PC15, RESET PC0, CS PB14.
+- AK4621 PDN PB8, CS PB9.
+- SPI2: SCK PB13, MISO PC2, MOSI PC3.
+- Encoder: PC4/PC5/PC6.
+- I2S3 is a slave; SHARC supplies BICK/LRCK. PC7 (MCLKI net) is kept input/Hi-Z; SHARC MCLK is DAI_P08 through the external XP2 jumper.
+
+The SHARC-side pin map and the required jumper are documented in [cp100fx-SHARC/docs/board-pinout.md](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/test/standalone-bringout/docs/board-pinout.md).
+
 ## Codec
 `CODEC_Init()` снимает codec power-down и отправляет три 16-bit команды: `0xA103`, `0xA381`, `0xA265`. Точное влияние clock-related полей и фактическую частоту нужно сверять с AK4621 datasheet и измерением, а не выводить только из констант.
 

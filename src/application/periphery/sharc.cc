@@ -12,6 +12,7 @@
 #include "bitmaps.h"
 
 #ifdef __DEV_BOARD__
+	// PN_EB_V1A: READY=PC15, RESET_DSP=PC0, ADSP_CS=PB14.
 	TControlPin pinAdspRdy = {GPIOC, GPIO_Pin_15};
 	TExtiLine extiAdspRdy = {EXTI_PortSourceGPIOC, EXTI_PinSource15, EXTI_Line15};
 	TControlPin pinAdspReset = {GPIOC, GPIO_Pin_0};

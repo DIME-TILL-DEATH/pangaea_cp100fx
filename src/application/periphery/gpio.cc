@@ -8,6 +8,7 @@
 #include "sdtest_task.h"
 
 #ifdef __DEV_BOARD__
+	// PN_EB_V1A: encoder A/B/button are PC4/PC5/PC6.
 	TControlPin pinEncA = {GPIOC, GPIO_Pin_4};
 	TControlPin pinEncB = {GPIOC, GPIO_Pin_5};
 	TControlPin pinEncButton = {GPIOC, GPIO_Pin_6};
@@ -96,6 +97,15 @@ void HW_GpioInit()
 	GPIO_PinAFConfig(GPIOA, GPIO_PinSource4, GPIO_AF_USART2);
 
 	GPIO_PinAFConfig(GPIOB, GPIO_PinSource4, GPIO_AF_I2S3ext);
+
+#ifdef __DEV_BOARD__
+	// PC7 is connected to AK4621 MCLKI on PN_EB_V1A. Keep it input/Hi-Z:
+	// SHARC DAI_P08 supplies MCLK through the XP2 header jumper.
+	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_7;
+	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_IN;
+	GPIO_InitStructure.GPIO_PuPd = GPIO_PuPd_NOPULL;
+	GPIO_Init(GPIOC, &GPIO_InitStructure);
+#endif
 }
 
 void HW_ExtiInit()

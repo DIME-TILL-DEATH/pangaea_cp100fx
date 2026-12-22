@@ -4,6 +4,7 @@
 #include "periphery.h"
 
 #ifdef __DEV_BOARD__
+	// PN_EB_V1A: AK4621 PDN=PB8 and CS=PB9.
 	TControlPin pinCodecPdn = {GPIOB, GPIO_Pin_8};
 	TControlPin pinCodecCs = {GPIOB, GPIO_Pin_9};
 #else
