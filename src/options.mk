@@ -8,13 +8,6 @@ FIRMWARE_VER=2.01.08
 
 MODIFICATION=DEV_BOARD
 
-# Standalone SHARC hardware bring-up: STM32 configures the codec but does not
-# boot SHARC, stream presets, wait for the DSP ready handshake, or run its SPI task.
-CP100FX_SHARC_STANDALONE_BRINGUP=1
-ifeq ($(CP100FX_SHARC_STANDALONE_BRINGUP),1)
-	APP_DEFS+=-DCP100FX_SHARC_STANDALONE_BRINGUP=1
-endif
-
 ifeq ($(MODIFICATION), MONO)
 	HARDWARE_DEFS+=-D__MONO_MOD__ -DAMT_DEV_ID=5
 	DEV_DESCRIPTION=\"cp100fx\"
