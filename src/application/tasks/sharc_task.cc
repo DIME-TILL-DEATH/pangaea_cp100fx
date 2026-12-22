@@ -17,7 +17,7 @@ void TSharcTask::Code()
 	if(!queue->IsCreated()) Suspend();
 
 
-#ifdef CP100FX_SHARC_STANDALONE_BRINGUP
+#ifdef __DEV_BOARD__
 	// Keep the command queue alive so existing UI/control code can safely
 	// enqueue updates, but do not send any runtime SPI traffic to standalone SHARC.
 	TSharcCmd cmd;
