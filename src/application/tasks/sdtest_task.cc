@@ -28,7 +28,7 @@ void TSDTestTask::Code()
 	while(1)
 	{
 		sem->Take(portMAX_DELAY);
-		if(!GPIO_ReadInputDataBit(pinSdDetect.port, pinSdDetect.pin))	//GPIOA->IDR & GPIO_Pin_8
+		if(!GPIO_ReadInputDataBit(pinSdDetect.port, pinSdDetect.pin))
 		{
 			if(sdInitState!=1)
 			{

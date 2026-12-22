@@ -34,8 +34,14 @@ void LCD_Init(void)
 	GPIO_InitStructure.GPIO_PuPd = GPIO_PuPd_NOPULL;
 	GPIO_InitStructure.GPIO_Speed = GPIO_High_Speed;
 
-	GPIO_InitStructure.GPIO_Pin = pinOledDC.pin | pinOledCS.pin | pinOledReset.pin;
-	GPIO_Init(GPIOB, &GPIO_InitStructure);
+	GPIO_InitStructure.GPIO_Pin = pinOledReset.pin;
+	GPIO_Init(pinOledReset.port, &GPIO_InitStructure);
+
+	GPIO_InitStructure.GPIO_Pin = pinOledDC.pin | pinOledCS.pin;
+	GPIO_Init(pinOledDC.port, &GPIO_InitStructure);
+
+	GPIO_InitStructure.GPIO_Pin = pinOledCS.pin;
+	GPIO_Init(pinOledCS.port, &GPIO_InitStructure);
 
 	HW_PortBConf(1);
 
