@@ -25,9 +25,9 @@ Do not start new DSP effects or broad refactoring unless explicitly requested. P
 
 ## Source map
 - src/application/main.cc — startup order and FreeRTOS task creation.
-- src/application/periphery/sharc.cc — SHARC reset/loader, ready handshake and SPI data/parameter transfers.
-- src/application/periphery/codec.cc — AK4621 power-up and register writes.
-- src/application/periphery/gpio.cc — pin configuration; DEV_BOARD PB14 is SHARC CS and must remain inactive during codec-only SPI use.
+- src/application/periphery/sharc.cc — SHARC reset/loader, ready handshake, SPI data/parameter transfers and board-specific READY/RESET/CS pins (DEV_BOARD: PC15/PC0/PB14; MONO/STEREO: PB9/PA0/PA1).
+- src/application/periphery/codec.cc — AK4621 power-up/register writes and board-specific PDN/CS pins (DEV_BOARD: PB8/PB9; MONO/STEREO: PA10/PC7).
+- src/application/periphery/gpio.cc — encoder and peripheral pins; DEV_BOARD uses encoder PC4/PC5/PC6, keeps PB14 inactive, and keeps PC7 (MCLKI) input/Hi-Z. SPI2 pins are PB13/PC2/PC3.
 - src/application/tasks/sharc_task.cc — queued runtime commands to SHARC.
 - src/application/system.h and related system files — system parameters and configuration.
 - src/options.mk — target platform, firmware version, hardware variant and FreeRTOS options.
