@@ -12,6 +12,7 @@
 #include "bitmaps.h"
 
 #ifdef __DEV_BOARD__
+	// PN_EB_V1A: READY=PC15, RESET_DSP=PC0, ADSP_CS=PB14.
 	TControlPin pinAdspRdy = {GPIOC, GPIO_Pin_15};
 	TExtiLine extiAdspRdy = {EXTI_PortSourceGPIOC, EXTI_PinSource15, EXTI_Line15};
 	TControlPin pinAdspReset = {GPIOC, GPIO_Pin_0};
@@ -31,7 +32,15 @@ void SHARC_SpiInit(TSharcSpiMode mode)
 	SPI_InitTypeDef SPI_InitStructure;
 	SPI_StructInit(&SPI_InitStructure);
 	SPI_I2S_DeInit (SPI2);
+#ifdef __DEV_BOARD__
+	// DEV_BOARD uses SPI2 only as the AK4621 3-wire control transmitter.
+	// MOSI/SCK are PB13/PC3 (AF5); MISO is not used. APB1 is 42 MHz,
+	// so /16 keeps CCLK at 2.625 MHz, below AK4621's 5 MHz maximum.
+	SPI_InitStructure.SPI_Direction = (mode == TSharcSpiMode::SPI_MASTER)
+		? SPI_Direction_1Line_Tx : SPI_Direction_2Lines_FullDuplex;
+#else
 	SPI_InitStructure.SPI_Direction = SPI_Direction_2Lines_FullDuplex;
+#endif
 	if(mode == TSharcSpiMode::SPI_SLAVE)
 	{
 		SPI_InitStructure.SPI_DataSize = SPI_DataSize_8b;
@@ -46,7 +55,11 @@ void SHARC_SpiInit(TSharcSpiMode mode)
 		SPI_InitStructure.SPI_FirstBit = SPI_FirstBit_MSB;
 		SPI_InitStructure.SPI_NSS = SPI_NSS_Soft;
 	}
+#ifdef __DEV_BOARD__
+	SPI_InitStructure.SPI_BaudRatePrescaler = SPI_BaudRatePrescaler_16;
+#else
 	SPI_InitStructure.SPI_BaudRatePrescaler = SPI_BaudRatePrescaler_2;
+#endif
 	SPI_InitStructure.SPI_CPHA = SPI_CPHA_2Edge;
 	SPI_InitStructure.SPI_CPOL = SPI_CPOL_High;
 	SPI_InitStructure.SPI_CRCPolynomial = 7;

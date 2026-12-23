@@ -1,0 +1,69 @@
+# HANDOFF — CP100FX STM32
+
+Краткий постоянный контекст проекта. Инженерные правила: [AGENTS.md](AGENTS.md). Назначение и сборка: [README.md](README.md). План развития: [ROADMAP.md](ROADMAP.md).
+
+**Репозиторий:** [pangaea_cp100fx](https://github.com/DIME-TILL-DEATH/pangaea_cp100fx)  
+**Связанный SHARC репозиторий:** [cp100fx-SHARC](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC)  
+**Основная интеграционная ветка:** `dev`
+
+## Назначение
+
+STM32F405 управляет UI, хранением пресетов/настроек, MIDI, файловой системой и периферией устройства. Он также инициализирует AK4621. ADSP-21489 SHARC выполняет аудиообработку; его исходники и протокол находятся в отдельном SHARC репозитории.
+
+## Аппаратная база DEV_BOARD PN_EB_V1A
+
+Выбор STM32 варианта задаётся `MODIFICATION=DEV_BOARD` в `src/options.mk`.
+
+- SHARC READY: PC15; RESET: PC0; SHARC CS: PB14.
+- AK4621 PDN: PB8; AK4621 CS: PB9.
+- SPI2: SCK PB13, MISO PC2, MOSI PC3; для AK4621 используется запись по MOSI/SCK, MISO не используется.
+- Encoder: PC4/PC5/button PC6.
+- I2S3 настроен slave: SHARC предоставляет BICK/LRCK.
+- PC7 (MCLKI net) остаётся input/Hi-Z; MCLK приходит с SHARC DAI_P08 через jumper XP2 pin 43 ↔ pin 30.
+
+Полная SHARC/DEV_BOARD распиновка: [board-pinout.md](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/dev/docs/board-pinout.md).
+
+## Режимы работы
+
+### DEV_BOARD
+
+- SHARC загружается и запускается непосредственно из CCES через программатор.
+- STM32 инициализирует доступные периферийные блоки и AK4621, но не загружает/сбрасывает SHARC, не ждёт READY и не отправляет runtime SPI-команды DSP.
+- SPI2 используется для записи управляющих регистров AK4621.
+- На реальном DEV_BOARD владелец подтвердил слышимый звук на выходе наушников при работе standalone SHARC и STM32 firmware DEV_BOARD.
+
+### MONO / STEREO
+
+- Сохраняется штатная последовательность STM32-controlled SHARC boot, READY handshake, preset/data transfer и runtime SPI.
+- Legacy pin mapping в firmware не считать окончательной схемой без проверки по документации соответствующей серийной платы.
+
+## AK4621
+
+Для DEV_BOARD инициализация в `src/application/periphery/codec.cc`:
+- управляет PDN через PB8 и CS через PB9;
+- использует SPI2 PB13/PC3 (AF5), 16-bit MSB-first transmit-only;
+- настраивает clock/interface register до снятия ADC/DAC reset;
+- затем снимает reset и выдерживает ADC startup interval;
+- использует I2S, normal-speed mode и 512fs MCLK selection для DEV_BOARD clock plan.
+
+Не менять register values или порядок инициализации без сверки с актуальным AK4621 datasheet.
+
+## Связь с SHARC
+
+Не менять протокол, pin/clock ownership, READY handshake или framing отдельно от SHARC реализации. Для DEV_BOARD standalone flow и штатный MONO/STEREO flow имеют разные роли STM32; сохранять compile-time separation.
+
+Ключевые исходники:
+- `src/application/main.cc` — startup.
+- `src/application/periphery/sharc.cc` — SHARC control, board pins и SPI.
+- `src/application/periphery/codec.cc` — AK4621 init.
+- `src/application/periphery/gpio.cc` — GPIO/AF mapping.
+- `src/application/periphery/serial.cc` — I2S3 setup.
+- `src/application/tasks/sharc_task.cc` — runtime command queue.
+
+## Инженерные правила
+
+- Не смешивать DEV_BOARD и MONO/STEREO mappings.
+- Различать source facts, calculated values и hardware results reported by owner.
+- Не заявлять build/flash/test, если они не выполнялись.
+- При изменении shared STM32↔SHARC contract синхронизировать оба репозитория.
+- Группировать связанные изменения в содержательные коммиты.

@@ -59,12 +59,14 @@ void HW_I2sInit()
 	I2S_InitTypeDef I2S_InitStructure;
 	I2S_StructInit(&I2S_InitStructure);
 
+	// The codec clocks are external: SHARC PCG drives BICK/LRCK and, on
+	// DEV_BOARD, MCLK reaches AK4621 through the XP2 DAI_P08-to-MCLKI jumper.
 	I2S_InitStructure.I2S_Mode = I2S_Mode_SlaveTx;
 	I2S_InitStructure.I2S_AudioFreq = I2S_AudioFreq_48k;
 	I2S_InitStructure.I2S_Standard = I2S_Standard_Phillips;
 	I2S_InitStructure.I2S_DataFormat = I2S_DataFormat_32b;
 	I2S_InitStructure.I2S_CPOL = I2S_CPOL_Low;
-	I2S_InitStructure.I2S_MCLKOutput = I2S_MCLKOutput_Disable;
+	I2S_InitStructure.I2S_MCLKOutput = I2S_MCLKOutput_Disable; // STM32 never drives MCLK.
 	I2S_Init(SPI3, &I2S_InitStructure);
 	I2S_FullDuplexConfig(I2S3ext, &I2S_InitStructure);
 	SPI_I2S_DMACmd(SPI3, SPI_I2S_DMAReq_Tx, ENABLE);
