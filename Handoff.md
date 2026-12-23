@@ -35,7 +35,9 @@ The DEV_BOARD pin assignments in `sharc.cc`, `codec.cc` and `gpio.cc` match the 
 The SHARC-side pin map and the required jumper are documented in [cp100fx-SHARC/docs/board-pinout.md](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/test/standalone-bringout/docs/board-pinout.md).
 
 ## Codec
-`CODEC_Init()` снимает codec power-down и отправляет три 16-bit команды: `0xA103`, `0xA381`, `0xA265`. Точное влияние clock-related полей и фактическую частоту нужно сверять с AK4621 datasheet и измерением, а не выводить только из констант.
+AK4621 initialization in `codec.cc` follows the datasheet control-register sequence: pulse PDN low/high, wait for startup, write clock/interface register 02h while ADC/DAC reset bits remain zero, then release both reset bits through register 01h and wait out the ADC's 516-LRCK initialization interval (~10.6 ms at this sample rate). DEV_BOARD uses I2S format, normal-speed mode, and 512fs MCLK selection (25 MHz / 512 = 48.828125 kHz). The old `0xA381` write was removed because it asserted DAC soft mute.
+
+DEV_BOARD SPI2 control path: PB13=SCK, PC3=MOSI, PB9=AK4621 CS; PC2=MISO is not used. SPI2 master is configured as 16-bit MSB-first transmit-only, CPOL=1/CPHA=2Edge, prescaler /16 (2.625 MHz with 42 MHz APB1), below AK4621's 5 MHz CCLK maximum. The STM32 pin AF assignments are in `gpio.cc` (SPI2 AF5).
 
 ## Обычный SHARC boot/SPI путь (STEREO и MONO)
 Основная реализация находится в `src/application/periphery/sharc.cc`:
