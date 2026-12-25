@@ -26,8 +26,7 @@ The DSP audio processing runs on the ADSP-21489. It is not implemented in this r
 Select the hardware variant using `MODIFICATION` in `src/options.mk`:
 
 - `STEREO` — normal STM32-controlled SHARC boot and runtime SPI protocol.
-- `MONO` — normal STM32-controlled SHARC boot and runtime SPI protocol.
-- `DEV_BOARD` — CCES starts the DSP, STM32 owns the codec and the [paired control protocol](docs/dsp-control.md). No preset bank or automatic preset selection at startup.
+- `MONO` and `DEV_BOARD` use the [paired control protocol](docs/dsp-control.md) without automatically loading presets. The MCU embeds `src/application/Pangaea_CP100FX_NAM.ldr` for both. Supply a binary SPI Master LDR built for the selected board. There is no fallback to either old mono image.
 
 ## Where to start
 - [Agent instructions](AGENTS.md) — mandatory workflow and cross-repository rules.
@@ -37,10 +36,10 @@ Select the hardware variant using `MODIFICATION` in `src/options.mk`:
 - [Codec setup](src/application/periphery/codec.cc)
 - [Build configuration](src/options.mk)
 
-## DEV_BOARD startup
+## DEV_BOARD and MONO startup
 
-Build with `make -C src` and the sibling SDK_embedded. Run the [matching DSP](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/tree/feature/dsp-module-framework) in CCES with XP2-43 connected to XP2-30. Both processors can start in either order. The MCU cannot yet supply the new SHARC image on cold power-up.
+Build with `make -C src MODIFICATION=DEV_BOARD` or `make -C src MODIFICATION=MONO` and the sibling SDK_embedded. Use the [matching DSP](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/tree/feature/dsp-module-framework) configured for DEV_BOARD or MONO_MODEL, respectively. Replace the image and clean the build when switching boards. On DEV_BOARD connect XP2-43 to XP2-30.
 
-STM32 holds PB8 low until PC15 indicates readiness and SPI verifies DSP1 and the gain pair. Reloading only the DSP repeats this sequence with the last requested levels. PC0 is reserved for DSP reset, so the production expression ADC path is disabled. See [startup sequence, commands and scope checks](docs/dsp-control.md).
+The MCU sends the LDR once, waits for READY, reads DSP1 and writes MASTER/EXPRESSION 127/127 before starting the codec. A compatible DXE can subsequently replace the DSP program through CCES without resetting STM32. See [controls, startup and scope checks](docs/dsp-control.md).
 
 Run `sh tests/dsp/run.sh` with both repositories side by side and `sh tests/codec/run.sh`. Hardware validation is pending.

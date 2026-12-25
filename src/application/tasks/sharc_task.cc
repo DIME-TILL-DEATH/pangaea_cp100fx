@@ -1,5 +1,5 @@
 #include "sharc_task.h"
-#ifdef __DEV_BOARD__
+#ifdef __MONO_MOD__
 #include "../dsp_control/bus.h"
 #include "../dsp_control/service.h"
 #include "display_task.h"
@@ -22,7 +22,7 @@ void TSharcTask::Code()
 	if(!queue->IsCreated()) Suspend();
 
 
-#ifdef __DEV_BOARD__
+#ifdef __MONO_MOD__
     const bool busReady = DspBus::init();
     TSharcCmd wake;
     while (true) {
@@ -85,7 +85,7 @@ void TSharcTask::Code()
 
 void TSharcTask::setParameter(dsp_module_address_t moduleAddress, uint8_t parameterAddress_data, uint8_t data)
 {
-#ifdef __DEV_BOARD__
+#ifdef __MONO_MOD__
     if (moduleAddress == DSP_ADDRESS_MASTER)
         DspControl::requestMaster(parameterAddress_data);
     else if (moduleAddress == DSP_ADDRESS_MASTER_VOLUME_CONTROL)

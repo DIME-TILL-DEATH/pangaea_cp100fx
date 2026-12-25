@@ -11,17 +11,26 @@
 
 #include "bitmaps.h"
 
-#ifdef __DEV_BOARD__
-	// PN_EB_V1A: READY=PC15, RESET_DSP=PC0, ADSP_CS=PB14.
-	TControlPin pinAdspRdy = {GPIOC, GPIO_Pin_15};
-	TExtiLine extiAdspRdy = {EXTI_PortSourceGPIOC, EXTI_PinSource15, EXTI_Line15};
-	TControlPin pinAdspReset = {GPIOC, GPIO_Pin_0};
-	TControlPin pinAdspCs = {GPIOB, GPIO_Pin_14};
-#else
-	TControlPin pinAdspRdy = {GPIOB, GPIO_Pin_9};
-	TExtiLine extiAdspRdy = {EXTI_PortSourceGPIOB, EXTI_PinSource9, EXTI_Line9};
-	TControlPin pinAdspReset = {GPIOA, GPIO_Pin_0};
-	TControlPin pinAdspCs = {GPIOA, GPIO_Pin_1};
+#include "dsp_pins.h"
+#ifdef __MONO_MOD__
+#include "dsp_boot.h"
+
+// Hold reset through storage/UI setup. Never called by the reconnect path.
+void SHARC_HoldReset()
+{
+    RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOA | RCC_AHB1Periph_GPIOB |
+                           RCC_AHB1Periph_GPIOC, ENABLE);
+    GPIO_ResetBits(pinAdspReset.port, pinAdspReset.pin);
+    GPIO_InitTypeDef gpio = {};
+    gpio.GPIO_Pin = pinAdspReset.pin;
+    gpio.GPIO_Mode = GPIO_Mode_OUT;
+    gpio.GPIO_OType = GPIO_OType_PP;
+    gpio.GPIO_Speed = GPIO_High_Speed;
+    gpio.GPIO_PuPd = GPIO_PuPd_UP;
+    GPIO_Init(pinAdspReset.port, &gpio);
+    dspSelectOutput(false);
+    GPIO_SetBits(pinAdspCs.port, pinAdspCs.pin);
+}
 #endif
 
 void SHARC_SpiInit(TSharcSpiMode mode)
@@ -32,9 +41,9 @@ void SHARC_SpiInit(TSharcSpiMode mode)
 	SPI_InitTypeDef SPI_InitStructure;
 	SPI_StructInit(&SPI_InitStructure);
 	SPI_I2S_DeInit (SPI2);
-#ifdef __DEV_BOARD__
+#ifdef __MONO_MOD__
 	// DAI_P07 is high or undriven until audio DMA is running.
-	RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOC, ENABLE);
+	RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOC | RCC_AHB1Periph_GPIOB, ENABLE);
 	GPIO_InitTypeDef ready;
 	GPIO_StructInit(&ready);
 	ready.GPIO_Pin = pinAdspRdy.pin;
@@ -42,8 +51,8 @@ void SHARC_SpiInit(TSharcSpiMode mode)
 	ready.GPIO_PuPd = GPIO_PuPd_UP;
 	GPIO_Init(pinAdspRdy.port, &ready);
 
-	// DEV_BOARD starts in AK4621 mode. The paired DSP driver restores it after every frame.
-	// MOSI/SCK are PB13/PC3 (AF5); MISO is not used. APB1 is 42 MHz,
+	// After boot, the paired DSP driver restores AK4621 mode after every frame.
+	// SCK/MOSI are PB13/PC3 (AF5); MISO is not used. APB1 is 42 MHz,
 	// so /16 keeps CCLK at 2.625 MHz, below AK4621's 5 MHz maximum.
 	SPI_InitStructure.SPI_Direction = (mode == TSharcSpiMode::SPI_MASTER)
 		? SPI_Direction_1Line_Tx : SPI_Direction_2Lines_FullDuplex;
@@ -64,7 +73,7 @@ void SHARC_SpiInit(TSharcSpiMode mode)
 		SPI_InitStructure.SPI_FirstBit = SPI_FirstBit_MSB;
 		SPI_InitStructure.SPI_NSS = SPI_NSS_Soft;
 	}
-#ifdef __DEV_BOARD__
+#ifdef __MONO_MOD__
 	SPI_InitStructure.SPI_BaudRatePrescaler = SPI_BaudRatePrescaler_16;
 #else
 	SPI_InitStructure.SPI_BaudRatePrescaler = SPI_BaudRatePrescaler_2;
@@ -74,7 +83,7 @@ void SHARC_SpiInit(TSharcSpiMode mode)
 	SPI_InitStructure.SPI_CRCPolynomial = 7;
 
 	SPI_Init(SPI2, &SPI_InitStructure);
-#ifndef __DEV_BOARD__
+#ifndef __MONO_MOD__
 	SPI_Cmd(SPI2, ENABLE);
 	HW_Delay(0xffffff); // 0x1ffffff start, 0x3ffffff end
 #endif
@@ -82,6 +91,12 @@ void SHARC_SpiInit(TSharcSpiMode mode)
 
 void SHARC_StartupLoad()
 {
+#ifdef __MONO_MOD__
+    extern uint8_t _binary_Pangaea_CP100FX_NAM_ldr_start[];
+    extern uint8_t _binary_Pangaea_CP100FX_NAM_ldr_end[];
+    DspBoot::load(_binary_Pangaea_CP100FX_NAM_ldr_start,
+                  _binary_Pangaea_CP100FX_NAM_ldr_end);
+#else
 	RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOA|RCC_AHB1Periph_GPIOB|RCC_AHB1Periph_GPIOC, ENABLE);
 	RCC_APB2PeriphClockCmd(RCC_APB2Periph_SYSCFG, ENABLE);
 
@@ -120,36 +135,13 @@ void SHARC_StartupLoad()
 	for(size_t i = 0; i<3; i++)
 		SHARC_SendData(0);
 
-	uint32_t binarySize;
-	uint8_t* binaryStart;
-#ifdef __STEREO_MOD__
 	extern uint8_t _binary_Pangaea_CP100FX_stereo_ldr_start;
 	extern uint8_t _binary_Pangaea_CP100FX_stereo_ldr_end;
-
-	binaryStart = &_binary_Pangaea_CP100FX_stereo_ldr_start;
-	binarySize = (size_t)(&_binary_Pangaea_CP100FX_stereo_ldr_end-&_binary_Pangaea_CP100FX_stereo_ldr_start);
-#endif
-
-#ifdef __MONO_MOD__
-	if(System::cab_type != CAB_CONFIG_STEREO)
-	{
-		extern uint8_t _binary_Pangaea_CP100FX_1_ldr_start;
-		extern uint8_t _binary_Pangaea_CP100FX_1_ldr_end;
-
-		binaryStart = &_binary_Pangaea_CP100FX_1_ldr_start;
-		binarySize = (size_t)(&_binary_Pangaea_CP100FX_1_ldr_end-&_binary_Pangaea_CP100FX_1_ldr_start);
-	}
-	else
-	{
-		extern uint8_t _binary_Pangaea_CP100FX_1_duble_fir_ldr_start;
-		extern uint8_t _binary_Pangaea_CP100FX_1_duble_fir_ldr_end;
-
-		binaryStart = &_binary_Pangaea_CP100FX_1_duble_fir_ldr_start;
-		binarySize = (size_t)(&_binary_Pangaea_CP100FX_1_duble_fir_ldr_end-&_binary_Pangaea_CP100FX_1_duble_fir_ldr_start);
-	}
-#endif
-	for(uint32_t i = 0; i<binarySize; i++)
+	uint8_t *binaryStart = &_binary_Pangaea_CP100FX_stereo_ldr_start;
+	size_t binarySize = (size_t)(&_binary_Pangaea_CP100FX_stereo_ldr_end - binaryStart);
+	for(size_t i = 0; i < binarySize; i++)
 		SHARC_SendData(binaryStart[i]);
+#endif
 }
 
 void SHARC_WaitForReady()

@@ -132,7 +132,7 @@ void psave_handler(uint32_t value)
 
 	EEPROM_SavePreset(currentPresetNumber, &currentPreset);
 
-	#ifndef __DEV_BOARD__
+	#ifndef __MONO_MOD__
 #ifdef __MONO_MOD__
 	DSP_SendPrimaryData(currentPreset.cab1Data, currentPreset.cabAuxData, &currentPreset.paramData, currentPresetNumber+1);
 	if(System::cab_type==CAB_CONFIG_STEREO)

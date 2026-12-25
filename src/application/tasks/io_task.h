@@ -59,11 +59,13 @@ public:
 		};
 	}TIOCmd;
 
+#ifndef __DEV_BOARD__
 	void ledTask(){
 		TIOCmd cmd;
 		cmd.type = IO_LED_TASK;
 		Command(&cmd);
 	};
+#endif
 
 
 private:
@@ -90,7 +92,9 @@ private:
 };
 
 void ISR_encoder_read();
+#ifndef __DEV_BOARD__
 void ISR_buttons_read();
+#endif
 void ISR_fsw_hold_timer();
 
 extern TIOTask *IOTask;

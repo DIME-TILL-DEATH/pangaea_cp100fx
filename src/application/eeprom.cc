@@ -6,6 +6,10 @@
 
 #include "ff.h"
 
+#ifdef __DEV_BOARD__
+static bool settingsAvailable;
+#endif
+
 void EEPROM_Start()
 {
 	DIR dir;
@@ -14,6 +18,9 @@ void EEPROM_Start()
 	UINT file_size;
 	FRESULT res;
 
+#ifdef __DEV_BOARD__
+    kgp_sdk_libc::memset(sys_para, 0, 512);
+#endif
 	sys_para[System::PHONES_VOLUME] = 127;
 	sys_para[System::MASTER_VOLUME] = 127;
 	sys_para[System::TUNER_EXTERNAL] = 0x81;
@@ -21,12 +28,22 @@ void EEPROM_Start()
 	sys_para[System::EXPR_CAL_MAX_HI] = 0xFF;
 	sys_para[System::EXPR_CAL_MAX_LO] = 0x0F;
 
+#ifdef __DEV_BOARD__
+    // PN_EB_V1A calls out AT45DB641. A failed mount after correcting F_SEL
+    // must not format an unknown flash layout. Keep RAM defaults instead.
+    settingsAvailable = f_mount(&fs, "1:", 1) == FR_OK;
+    if (!settingsAvailable) {
+        f_mount(0, "1:", 0);
+        return;
+    }
+#else
 	if(f_mount(&fs, "1:", 1)!=FR_OK)
 	{
 		f_mkfs("1:", 0, 0);
 		f_setlabel("PANGEA");
 		f_mount(&fs, "1:", 1);
 	}
+#endif
 
 	res = f_opendir(&dir, "1:PRESETS");
 	if(res==FR_OK)
@@ -64,6 +81,9 @@ void EEPROM_Start()
 
 void EEPROM_SaveSystemData(void)
 {
+#ifdef __DEV_BOARD__
+    if (!settingsAvailable) return;
+#endif
 	// Значения поумолчанию чтобы не решать квадратное уравнение
 	// mstEqMidFreq = (mas_eq_fr * (20.0f/20000.0f) + 1) * mas_eq_fr;
 	sys_para[System::MASTER_EQ_FREQ_VAL_LO] = 2;

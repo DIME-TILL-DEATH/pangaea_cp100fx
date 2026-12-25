@@ -3,7 +3,7 @@
 
 namespace DspControl {
 // Initialize once on MCU boot. Retain the requested gain across DSP reloads.
-uint8_t start(uint8_t storedMaster);
+uint8_t start();
 void requestMaster(uint8_t value);
 void requestExpression(uint8_t value);
 struct Diagnostics {

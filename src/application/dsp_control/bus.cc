@@ -1,7 +1,8 @@
-#ifdef __DEV_BOARD__
+#ifdef __MONO_MOD__
 #include "appdefs.h"
 #include "semphr.h"
 #include "bus.h"
+#include "../periphery/dsp_pins.h"
 
 namespace DspBus {
 static SemaphoreHandle_t edge;
@@ -13,23 +14,27 @@ static const TickType_t timeout = pdMS_TO_TICKS(4) + 1;
 
 static bool high()
 {
-    return GPIO_ReadInputDataBit(GPIOC, GPIO_Pin_15) != Bit_RESET;
+    return GPIO_ReadInputDataBit(pinAdspRdy.port, pinAdspRdy.pin) != Bit_RESET;
 }
 
 bool init()
 {
     edge = xSemaphoreCreateBinary();
     if (!edge) return false;
-    SYSCFG_EXTILineConfig(EXTI_PortSourceGPIOC, EXTI_PinSource15);
+    SYSCFG_EXTILineConfig(extiAdspRdy.portSource, extiAdspRdy.pinSource);
     EXTI_InitTypeDef line = {};
-    line.EXTI_Line = EXTI_Line15;
+    line.EXTI_Line = extiAdspRdy.line;
     line.EXTI_Mode = EXTI_Mode_Interrupt;
     line.EXTI_Trigger = EXTI_Trigger_Rising_Falling;
     line.EXTI_LineCmd = ENABLE;
-    EXTI_ClearITPendingBit(EXTI_Line15);
+    EXTI_ClearITPendingBit(extiAdspRdy.line);
     EXTI_Init(&line);
     NVIC_InitTypeDef irq = {};
+#ifdef __DEV_BOARD__
     irq.NVIC_IRQChannel = EXTI15_10_IRQn;
+#else
+    irq.NVIC_IRQChannel = EXTI9_5_IRQn;
+#endif
     irq.NVIC_IRQChannelPreemptionPriority = configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY;
     irq.NVIC_IRQChannelCmd = ENABLE;
     NVIC_Init(&irq);
@@ -38,8 +43,8 @@ bool init()
 
 void readyIrq()
 {
-    if (EXTI_GetITStatus(EXTI_Line15) == RESET) return;
-    EXTI_ClearITPendingBit(EXTI_Line15);
+    if (!edge || EXTI_GetITStatus(extiAdspRdy.line) == RESET) return;
+    EXTI_ClearITPendingBit(extiAdspRdy.line);
     // A grant can stay high after CS rises. Only count events outside
     // the entire transfer, including its return-to-idle handshake.
     if (!inFrame && high()) ++idleRises;
@@ -95,7 +100,8 @@ bool begin()
     (void)SPI2->SR;
     SPI2->CR1 = mode | SPI_CR1_SPE;
     inFrame = true;
-    GPIO_ResetBits(GPIOB, GPIO_Pin_14);
+    dspSelectOutput(true);
+    GPIO_ResetBits(pinAdspCs.port, pinAdspCs.pin);
     return true;
 }
 
@@ -111,7 +117,8 @@ bool exchange(uint8_t tx, uint8_t& rx)
 bool release()
 {
     const bool idle = waitSpi(SPI_SR_TXE | SPI_SR_BSY, SPI_SR_TXE);
-    GPIO_SetBits(GPIOB, GPIO_Pin_14);
+    GPIO_SetBits(pinAdspCs.port, pinAdspCs.pin);
+    dspSelectOutput(false);
     return idle;
 }
 

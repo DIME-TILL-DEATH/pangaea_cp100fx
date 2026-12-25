@@ -26,6 +26,9 @@ enum dsp_indicator_source_t
 };
 
 void SHARC_SpiInit(TSharcSpiMode mode);
+#ifdef __MONO_MOD__
+void SHARC_HoldReset();
+#endif
 void SHARC_StartupLoad();
 void SHARC_WaitForReady();
 void SHARC_SendData(uint16_t data);

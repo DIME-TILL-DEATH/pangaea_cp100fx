@@ -1,28 +1,10 @@
 # CP100FX STM32 — Roadmap
 
-## Current baseline
+## Текущий этап
 
-The DEV_BOARD PN_EB_V1A STM32 firmware initializes AK4621 over SPI2 while SHARC is loaded and run independently from CCES. The owner confirmed audible audio at the headphone output with this arrangement.
-
-## Development stages
-
-1. **DEV_BOARD codec/peripheral baseline — complete**
-   - DEV_BOARD pin mapping is aligned with PN_EB_V1A schematic.
-   - STM32 SPI2 configures AK4621; STM32 I2S3 remains slave.
-   - DEV_BOARD keeps reset and image loading under CCES control. Runtime SPI is enabled by default.
-
-   - Resetting STM32 after SHARC startup restored audio. Verify PC15 level-based startup in both orders and after reloading the DSP.
-
-2. **Runtime control integration**
-   - [Единый запуск](docs/dsp-control.md) реализован. Парные тесты прошли для обоих порядков запуска и повторного старта DSP. Проверить на стенде PC15, первое слово MISO, PB8, восстановление громкости и отсутствие ложных CS. При старте пресеты пропускаются.
-   - Вход и выход передаются по SPI. Подключать PREAMP, AMP, CAB1 и CAB2 по мере появления соответствующих модулей. Добавить пакетные параметры с enabled и блочную передачу IR и модели.
-   - В поставляемой прошивке STM32 загружает парный образ SHARC. Использовать единый runtime без совместимости с legacy.
-   - Проверить BOOT_CFG DEV_BOARD, подготовить новый парный LDR, смену владельца SPI2 и холодный старт без CCES.
-   - Keep READY/handshake, SPI framing and parameter packet definitions synchronized.
-
-3. **Production variants**
-   - Verify MONO/STEREO GPIO, codec and SHARC pin mappings against the correct hardware schematics.
-   - Verify the paired boot sequence and new runtime on each supported board.
+1. Владелец подтвердил звук на выходе наушников ранней отдельной сборки DEV_BOARD. Для новой пары подтверждены только хостовые тесты.
+2. [Холодный старт и повторное подключение](docs/dsp-control.md) реализованы для DEV_BOARD и MONO. Добавить LDR для нужной платы, проверить границы образа в MAP, SPI Master Boot, смену направления шины, READY, INFO, запись 127/127 и запуск AK4621 без пресетов. Загрузить второй DXE при работающей STM32. Проверить восстановление последних уровней и mute.
+3. На PN_EB_V1A проверить PA0…PA3, кнопку энкодера и PA4 при работе с DataFlash. Проверить маркировку, размер страницы и адресацию AT45DB641 до квалификации записи. На MONO проверить совместную работу EXTI9 и SD, опрос 74HC165. STEREO оставить на прежнем LDR. Затем подключать параметры с enabled, точки PREAMP, AMP, CAB1 и CAB2, блочную передачу IR и модели.
 
 4. **Release readiness**
    - Maintain reproducible build options and programming procedures.

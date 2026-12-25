@@ -24,10 +24,15 @@ static bool suppressReturn, suppressGrant;
 static cp100fx_audio_perf_t perf;
 GPIO_TypeDef port;
 static bool pdn, codecCs;
+#ifdef __DEV_BOARD__
+constexpr unsigned resetPin = GPIO_Pin_8;
+#else
+constexpr unsigned resetPin = GPIO_Pin_10;
+#endif
 static std::vector<uint16_t> writes;
 static std::vector<uint16_t> headers;
-void GPIO_SetBits(GPIO_TypeDef*, uint16_t pin) { (pin == GPIO_Pin_8 ? pdn : codecCs) = true; }
-void GPIO_ResetBits(GPIO_TypeDef*, uint16_t pin) { (pin == GPIO_Pin_8 ? pdn : codecCs) = false; }
+void GPIO_SetBits(GPIO_TypeDef*, uint16_t pin) { (pin == resetPin ? pdn : codecCs) = true; }
+void GPIO_ResetBits(GPIO_TypeDef*, uint16_t pin) { (pin == resetPin ? pdn : codecCs) = false; }
 void HW_Delay(uint64_t) {}
 void SPI_I2S_SendData(int, uint16_t word)
 {
@@ -192,7 +197,7 @@ int main(int argc, char **)
     control_start();
     headers.clear();
     const bool dspFirst = argc > 1;
-    assert(start(dspFirst ? 17 : 127) == (dspFirst ? 17 : 32));
+    assert(start() == 127);
     auto step = [&](bool pinReady, uint8_t tap) {
         const bool update = service(pinReady, ticks, tap, levels);
         ++ticks;
@@ -212,13 +217,15 @@ int main(int argc, char **)
     assert(!pdn && writes.empty() && headers.empty());
     ticks = UINT32_MAX-12;
     run(true,10);
-    assert((headers == std::vector<uint16_t>{0x8000,0x017f,0x817f}));
-    assert(!pdn && writes.empty() && cp100fx_get_master_volume()==(dspFirst ? 17u : 32u));
+    assert((headers == std::vector<uint16_t>{0x8000,0x017f}));
+    assert(!pdn && writes.empty() && cp100fx_get_master_volume()==127 && cp100fx_get_expression_volume()==127);
     assert(run(true,160)==1);
     assert((writes == std::vector<uint16_t>{0xa264,0xa103,0xa301}));
-    assert(headers[3]==0x8011 && headers[4]==0x8012 && headers[5]==0x8021);
+    assert(headers[2]==0x8011 && headers[3]==0x8012 && headers[4]==0x8021);
     assert(diagnostics.online && diagnostics.sessions==1 && diagnostics.budget==262144);
     assert(diagnostics.peak==230444 && diagnostics.faults[7]==perf.mode1_failures);
+    run(true,1200);
+    for (auto header : headers) assert(header != 0x817f);
     requestMaster(3); requestMaster(77); requestExpression(43);
     assert(!step(true, TAP_INPUT));
     assert(readVolume(a,b) && a==77 && b==43);
@@ -231,12 +238,12 @@ int main(int argc, char **)
     control_start();
     headers.clear();
     run(false,50);
-    assert(!pdn && headers.empty() && cp100fx_get_master_volume()==0);
+    assert(!pdn && headers.empty() && cp100fx_get_master_volume()==127);
     run(true,170);
     assert(pdn && diagnostics.online && diagnostics.sessions==2);
     assert(cp100fx_get_master_volume()==77 && cp100fx_get_expression_volume()==43);
-    assert(writes.size()==6 && headers[0]==0x8000 && headers[1]==0x017f && headers[2]==0x817f);
-    // Reset during codec startup. A new gain must be verified before release.
+    assert(writes.size()==6 && headers[0]==0x8000 && headers[1]==0x017f && headers[2]==0x8011);
+    // Reset during codec startup. A new gain must be sent before release.
     run(false,1);
     run(true,70);
     assert(pdn && writes.size()==6);
@@ -258,17 +265,13 @@ int main(int argc, char **)
     assert(starts==before);
     run(true,185);
     assert(diagnostics.online && cp100fx_get_master_volume()==12);
-    // Low READY with no valid INFO or a mismatched write must keep PDN low.
+    // Low READY with no valid INFO must keep PDN low.
     run(false,1);
     suppressGrant=true;
     run(true,150);
     assert(!pdn && !diagnostics.online);
     suppressGrant=false;
     run(false,1);
-    run(true,8);
-    cp100fx_set_master_volume(99);
-    step(true, TAP_INPUT);
-    assert(!pdn && !diagnostics.online);
     CODEC_Mute();
     run(true,205);
     assert(pdn && diagnostics.online && writes[writes.size()-2]==0xa102);

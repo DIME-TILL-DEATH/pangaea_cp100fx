@@ -10,35 +10,36 @@ constexpr uint16_t codec = 0xcb5f;
 Spi regs{codec, SPI_SR_TXE | SPI_SR_RXNE, 0};
 Spi *SPI2 = &regs;
 TickType_t tick = UINT32_MAX-3;
-bool pc15, selected, pending;
+GPIO_TypeDef ports[3];
+bool readyHigh, selected, pending, driving;
 
 int main()
 {
     assert(DspBus::init());
     LED_SetState(LED_FX_RED, DISABLED);
     assert(!selected);
-    pc15 = true;
+    readyHigh = true;
     assert(!DspBus::begin() && regs.CR1==codec && !selected);
-    pc15 = false;
+    readyHigh = false;
     assert(DspBus::begin() && selected && regs.CR1==0x35f);
     LED_SetState(LED_FX_RED, ENABLED);
     assert(selected);
     uint8_t rx;
     assert(DspBus::exchange(37,rx) && rx==37);
-    pc15 = true;
+    readyHigh = true;
     pending = true;
     DspBus::readyIrq();
     assert(!pending && DspBus::waitSignal(true));
-    assert(DspBus::release() && !selected);
+    assert(DspBus::release() && !selected && !driving);
     // Stale edge does not satisfy return-to-idle.
     assert(!DspBus::waitSignal(false));
-    pc15 = false;
+    readyHigh = false;
     assert(DspBus::waitSignal(false));
     DspBus::end();
     assert(regs.CR1==codec && DspBus::audioReady()); // grant was in-frame
-    pc15 = pending = true;
+    readyHigh = pending = true;
     DspBus::readyIrq();
-    pc15 = false; // task missed the entire high pulse
+    readyHigh = false; // task missed the entire high pulse
     assert(!DspBus::audioReady() && !(regs.CR1 & SPI_CR1_SPE));
     assert(DspBus::audioReady() && regs.CR1==codec);
     // No DSP grant, stuck RXNE, overrun and busy before select.

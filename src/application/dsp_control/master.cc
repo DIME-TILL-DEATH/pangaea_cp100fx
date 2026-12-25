@@ -1,4 +1,4 @@
-#ifdef __DEV_BOARD__
+#ifdef __MONO_MOD__
 #include "master.h"
 #include "bus.h"
 

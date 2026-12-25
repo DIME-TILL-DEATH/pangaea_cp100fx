@@ -2,8 +2,14 @@
 #include "AT45DB321.h"
 #include "hw_AT45DB321.h"
 
-#define AT45DB321_CS1 GPIO_SetBits(GPIOA,GPIO_Pin_2)
-#define AT45DB321_CS0 GPIO_ResetBits(GPIOA,GPIO_Pin_2)
+#ifdef __DEV_BOARD__
+static constexpr uint16_t flashSelect = GPIO_Pin_4; // PN_EB_V1A: PA2 is BUT3
+#else
+static constexpr uint16_t flashSelect = GPIO_Pin_2;
+#endif
+
+#define AT45DB321_CS1 GPIO_SetBits(GPIOA,flashSelect)
+#define AT45DB321_CS0 GPIO_ResetBits(GPIOA,flashSelect)
 
 uint16_t AT45DB321_PageSize = 512;
 
@@ -18,8 +24,8 @@ void AT45DB321_Init(void)
 	  GPIO_InitStructure.GPIO_Speed = GPIO_High_Speed ;
 	  GPIO_Init(GPIOA, &GPIO_InitStructure);
 
-	  GPIO_SetBits(GPIOA,GPIO_Pin_2);
-	  GPIO_InitStructure.GPIO_Pin =  GPIO_Pin_2;
+	  GPIO_SetBits(GPIOA,flashSelect);
+	  GPIO_InitStructure.GPIO_Pin =  flashSelect;
 	  GPIO_InitStructure.GPIO_Mode = GPIO_Mode_OUT;
 	  GPIO_Init(GPIOA, &GPIO_InitStructure);
 
@@ -47,7 +53,9 @@ void AT45DB321_Init(void)
     xSPISingleDataReadWrite(0xFF);
     xdelay(10000);
 
+#ifndef __DEV_BOARD__
     AT45DB321_SectorProtectionDi();
+#endif
 }
 
 //*****************************************************************************

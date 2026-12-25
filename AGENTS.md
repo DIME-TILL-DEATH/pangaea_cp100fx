@@ -15,11 +15,9 @@ The SHARC firmware is maintained separately:
 - Do not silently change one side of a shared protocol. Document both ends and keep implementations compatible.
 
 ## Current development priority
-Use MODIFICATION=DEV_BOARD. The [paired SPI protocol](docs/dsp-control.md) is always active in this variant. SHARC starts from CCES. Leave RESET_DSP (PC0) alone, including expression GPIO and ADC. Keep PB14 exclusive to DSP CS. Do not start preset loading.
+DEV_BOARD and MONO share the [paired SPI protocol](docs/dsp-control.md). Load the board-specific Pangaea_CP100FX_NAM.ldr once per MCU startup. Hold the codec in reset until READY, INFO and the MASTER.PARAMS write. Both levels start at 127. No automatic MASTER reads or preset startup. On CCES reload reconnect with the last requested levels without driving reset or sending another LDR.
 
-PC15 low outside a transfer indicates DSP availability. Verify INFO and write/read MASTER before releasing PB8. During a frame PC15 high grants the body. Preserve automatic recovery on DSP reload.
-
-STEREO and MONO retain the normal STM32-controlled SHARC boot and SPI protocol. Keep these paths unchanged unless explicitly requested.
+Keep board wiring separate. DEV_BOARD reserves PC0 for RESET_DSP, PB14 for DSP CS, PA0..3 for active-low panel buttons and PA4 for DataFlash. STEREO retains its legacy LDR and runtime.
 
 Do not start new DSP effects or broad refactoring unless explicitly requested. Prefer the smallest coherent change needed to unblock and verify the current hardware stage.
 
@@ -27,7 +25,7 @@ Do not start new DSP effects or broad refactoring unless explicitly requested. P
 - src/application/main.cc — startup order and FreeRTOS task creation.
 - src/application/periphery/sharc.cc — SHARC reset/loader, ready handshake, SPI data/parameter transfers and board-specific READY/RESET/CS pins (DEV_BOARD: PC15/PC0/PB14; MONO/STEREO: PB9/PA0/PA1).
 - src/application/periphery/codec.cc — AK4621 power-up/register writes and board-specific PDN/CS pins (DEV_BOARD: PB8/PB9; MONO/STEREO: PA10/PC7).
-- src/application/periphery/gpio.cc — encoder and peripheral pins; DEV_BOARD uses encoder PC4/PC5/PC6, initializes PB14 inactive, and keeps PC7 (MCLKI) input/Hi-Z. SPI2 pins are PB13/PC2/PC3.
+- src/application/periphery/gpio.cc — encoder and peripheral pins; DEV_BOARD uses encoder PC4/PC5/PC6, keeps PB14 pulled up during boot, and keeps PC7 (MCLKI) input/Hi-Z. SPI2 pins are PB13/PC2/PC3.
 - src/application/tasks/sharc_task.cc — queued runtime commands to SHARC.
 - src/application/system.h and related system files — system parameters and configuration.
 - src/options.mk — target platform, firmware version, hardware variant and FreeRTOS options.

@@ -1,4 +1,4 @@
-#ifdef __DEV_BOARD__
+#ifdef __MONO_MOD__
 #include "service.h"
 #include "codec.h"
 
@@ -7,20 +7,19 @@ volatile Diagnostics diagnostics;
 static volatile uint8_t master, expression = 127;
 static uint8_t sentMaster, sentExpression;
 
-uint8_t start(uint8_t storedMaster)
+uint8_t start()
 {
-    // Blank storage defaults to 127. Preserve the previous safe bench level
-    // on power-up without modifying system.pan or capping explicit requests.
-    master = storedMaster < 32 ? storedMaster : 32;
+    master = 127;
+    expression = 127;
     return master;
 }
 
 void requestMaster(uint8_t value) { if (value <= 127) master = value; }
 void requestExpression(uint8_t value) { if (value <= 127) expression = value; }
 
-enum class Phase { Offline, Qualify, Apply, Verify, Codec, Ready, Backoff };
+enum class Phase { Offline, Qualify, Apply, Codec, Ready, Backoff };
 static Phase phase;
-static uint32_t since, lastLoad, lastMeter, lastSync, lastFaults;
+static uint32_t since, lastLoad, lastMeter, lastFaults;
 static uint8_t lastTap = TAP_COUNT;
 static uint16_t lastEpoch;
 
@@ -63,20 +62,13 @@ bool service(bool ready, uint32_t now, uint8_t tap, DspMaster::Levels& levels)
         sentMaster = master;
         sentExpression = expression;
         if (!DspMaster::setVolume(sentMaster, sentExpression)) return failed(now);
-        phase = Phase::Verify;
-        return false;
-    }
-    if (phase == Phase::Verify) {
-        uint8_t a, b;
-        if (!DspMaster::readVolume(a, b) || a != sentMaster || b != sentExpression)
-            return failed(now);
-        diagnostics.level = a;
-        diagnostics.expression = b;
+        diagnostics.level = sentMaster;
+        diagnostics.expression = sentExpression;
         phase = Phase::Codec;
         return false;
     }
     // Never release PDN on a low pin alone. If controls moved during startup,
-    // verify the new pair before enabling the converters.
+    // send the new pair before enabling the converters.
     if (phase == Phase::Codec && (master != sentMaster || expression != sentExpression)) {
         CODEC_Service(false);
         phase = Phase::Apply;
@@ -88,15 +80,6 @@ bool service(bool ready, uint32_t now, uint8_t tap, DspMaster::Levels& levels)
         ++diagnostics.sessions;
         lastLoad = now - 170u;
         lastFaults = now - 1000u;
-        lastSync = now;
-        return false;
-    }
-    if (now - lastSync >= 1000u) {
-        uint8_t a, b;
-        if (!DspMaster::readVolume(a, b)) return failed(now);
-        diagnostics.level = a;
-        diagnostics.expression = b;
-        lastSync = now;
         return false;
     }
     const uint8_t a = master, b = expression;

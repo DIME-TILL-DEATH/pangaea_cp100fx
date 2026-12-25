@@ -21,21 +21,21 @@ STM32F405 управляет UI, хранением пресетов/настр�
 - I2S3 настроен slave: SHARC предоставляет BICK/LRCK.
 - PC7 (MCLKI net) остаётся input/Hi-Z; MCLK приходит с SHARC DAI_P08 через jumper XP2 pin 43 ↔ pin 30.
 
-Полная SHARC/DEV_BOARD распиновка: [board-pinout.md](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/dev/docs/board-pinout.md).
+Полная SHARC/DEV_BOARD распиновка: [board-pinout.md](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/feature/dsp-module-framework/docs/board-pinout.md).
 
 ## Режимы работы
 
-### DEV_BOARD
+### DEV_BOARD и MONO
 
-- SHARC загружается и запускается непосредственно из CCES через программатор.
-- [Единый запуск](docs/dsp-control.md) встроен в DEV_BOARD. Сначала PDN=0, затем ожидание READY, INFO и запись со сверкой MASTER.PARAMS. После запуска кодека читаются LOAD, FAULTS и выбранный индикатор. После перезагрузки DSP параметры восстанавливаются. PC0 зарезервирован, ADC педали отключён.
-- Загрузки пресетов при старте нет. UI использует локальные значения по умолчанию. Для автоматического запуска после снятия питания ещё нужен источник нового LDR. Совместные тесты на хосте прошли в обоих порядках старта. Целевая сборка и измерения не выполнены.
-- На реальном DEV_BOARD владелец подтвердил слышимый звук на выходе наушников при работе standalone SHARC и STM32 firmware DEV_BOARD.
+[Загрузка и кнопки](docs/dsp-control.md) в `feature/dsp-spi-control`, SHARC `feature/dsp-module-framework`. Владелец добавляет соответствующий плате `src/application/Pangaea_CP100FX_NAM.ldr`. При старте STM32 единожды загружает его, дожидается READY, проверяет INFO и пишет MASTER.PARAMS 127/127 без чтения. Пресеты не загружаются. При замене DXE через CCES восстанавливаются последние уровни и mute. Для MONO READY=PB9, RESET=PA0, CS=PA1, PDN=PA10, CS кодека=PC7.
 
-### MONO / STEREO
+На DEV_BOARD SB2…SB5 читаются напрямую с PA0…PA3, PC6 опрашивается независимо от вращения, F_SEL перенесён на PA4. При ошибке монтирования автосоздание ФС отключено для этой платы. Сверить установленную микросхему с AT45DB641 на схеме. MONO сохраняет ввод через USART2/DMA.
 
-- Сохраняется штатная последовательность STM32-controlled SHARC boot, READY handshake, preset/data transfer и runtime SPI.
-- Legacy pin mapping в firmware не считать окончательной схемой без проверки по документации соответствующей серийной платы.
+Проверки `sh tests/dsp/run.sh` и `sh tests/codec/run.sh` прошли на хосте. Сборка `make -C src` заблокирована отсутствием SDK_embedded. Реальный LDR, CCES, SPI, кнопки и звук новой версии на стенде ещё не проверены. Владелец ранее подтвердил звук отдельной сборки DEV_BOARD.
+
+### STEREO
+
+Сохраняет Pangaea_CP100FX_stereo.ldr, исходную последовательность и протокол.
 
 ## AK4621
 
@@ -51,7 +51,7 @@ STM32F405 управляет UI, хранением пресетов/настр�
 
 ## Связь с SHARC
 
-Не менять протокол, pin/clock ownership, READY handshake или framing отдельно от SHARC реализации. Для DEV_BOARD и штатных MONO/STEREO имеют разные роли STM32; сохранять compile-time separation.
+Не менять протокол, pin/clock ownership, READY handshake или framing отдельно от SHARC реализации. Разделять общую логику DEV_BOARD/MONO, физические выводы и старый протокол STEREO.
 
 Ветка feature/dsp-spi-control с парной SHARC feature/dsp-module-framework. Контракт в src/application/dsp_control/wire.h. MASTER и EXPRESSION управляются через имеющиеся вызовы UI, LOAD доступен в DspControl::diagnostics. Выбрана одна из шести точек индикации, реальными данными обеспечены IN и OUT. Длинные объекты остаются следующим этапом.
 

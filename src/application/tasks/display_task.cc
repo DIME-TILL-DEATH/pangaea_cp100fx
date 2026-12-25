@@ -1,5 +1,5 @@
 #include "display_task.h"
-#ifdef __DEV_BOARD__
+#ifdef __MONO_MOD__
 #include "../dsp_control/wire.h"
 #endif
 
@@ -23,7 +23,7 @@ void TDisplayTask::SetIndicator(TIndicatorType indicatorType, dsp_indicator_sour
 	m_indicatorType = indicatorType;
 	m_indPar_ptr = indicatorParPtr;
 
-#ifdef __DEV_BOARD__
+#ifdef __MONO_MOD__
     uint8_t tap = TAP_COUNT;
     if (indicatorType != VOL_INDICATOR_OFF && indicatorType != LED_INDICATOR) {
         switch (indicatorSource) {
@@ -44,7 +44,7 @@ void TDisplayTask::SetIndicator(TIndicatorType indicatorType, dsp_indicator_sour
 	m_indRefreshCounter = 500;
 }
 
-#ifdef __DEV_BOARD__
+#ifdef __MONO_MOD__
 void TDisplayTask::showLevels(uint8_t tap, uint16_t left, uint16_t right)
 {
     if (!queue || tap != m_meterTap) return;
@@ -57,7 +57,7 @@ void TDisplayTask::showLevels(uint8_t tap, uint16_t left, uint16_t right)
 }
 #endif
 
-#ifndef __DEV_BOARD__
+#ifndef __MONO_MOD__
 void TDisplayTask::VolIndRoutine(int32_t indLValue, int32_t indRValue)
 {
 	uint32_t absInLVal = abs(indLValue);
@@ -162,7 +162,7 @@ void TDisplayTask::Code()
             break;
 
 			case dcVolInd:
-#ifdef __DEV_BOARD__
+#ifdef __MONO_MOD__
                 if (cmd.IndParam.tap != m_meterTap) break;
                 if (m_indicatorType == VOL_INDICATOR_IN || m_indicatorType == VOL_INDICATOR_OUT)
                     Arsys_line(3, 3, (uint8_t*)(m_indicatorType == VOL_INDICATOR_IN ?

@@ -6,12 +6,37 @@
 #include "gpio.h"
 
 #include "preset.h"
-#include "serial.h"
 #include "footswitch.h"
 #include "system.h"
 
 #include "ui_task.h"
 
+#ifdef __DEV_BOARD__
+#include "dev_keys.h"
+
+static void dispatchKey(DevKeys::Action action)
+{
+    using DevKeys::Action;
+    TKeysEvents keys = {};
+    switch (action) {
+    case Action::Up: keys.keyUp = 1; break;
+    case Action::Down: keys.keyDown = 1; break;
+    case Action::Master: keys.key2 = 1; break;
+    case Action::System: keys.key4 = 1; break;
+    case Action::Attenuator: keys.key1 = 1; break;
+    case Action::Eq: keys.key3 = 1; break;
+    case Action::Tuner: keys.key5 = 1; break;
+    case Action::Encoder: {
+        TEncoderEvents encoder = {};
+        encoder.pressed = 1;
+        UITask->encoderEvents(encoder);
+        return;
+    }
+    default: return;
+    }
+    UITask->keysEvents(keys);
+}
+#else
 #define KEY_NO_PRESS_MASK 0x8613
 
 #define KEY_UP_POS		14
@@ -25,13 +50,17 @@
 #define FSW_DOWN_POS	8
 #define FSW_CONFIRM_POS	7
 #define FSW_UP_POS	2
+#endif
 
 TIOTask *IOTask = nullptr;
 //------------------------------------------------------------------------------
 TIOTask::TIOTask() :
 		TTask()
 {
-	queue = new TQueue(16, sizeof(TIOCmd));
+	queue = nullptr;
+#ifndef __DEV_BOARD__
+    queue = new TQueue(16, sizeof(TIOCmd));
+#endif
 }
 
 TIOTask::~TIOTask()
@@ -44,6 +73,14 @@ void TIOTask::Code()
 	extern EventGroupHandle_t startEventGroup;
 	xEventGroupSync(startEventGroup, EVENT_BIT_IOTASK_STARTED, EVENT_ALL_TASK_STARTED, portMAX_DELAY);
 
+#ifdef __DEV_BOARD__
+    DevKeys::Panel panel = {};
+    for (;;) {
+        panel.scan(GPIO_ReadInputData(GPIOA), GPIO_ReadInputData(GPIOC),
+                   xTaskGetTickCount() * portTICK_PERIOD_MS, dispatchKey);
+        Delay(pdMS_TO_TICKS(5));
+    }
+#else
 	HW_ReadKeysEnable();
 	TIM_ITConfig(TIM3, TIM_IT_Update, ENABLE);
 
@@ -89,6 +126,7 @@ void TIOTask::Code()
 			}
 		}
 	}
+#endif
 }
 
 uint8_t drebezg(uint32_t line)
@@ -146,6 +184,7 @@ void ISR_encoder_read()
 		}
 	}
 
+#ifndef __DEV_BOARD__
 	if(EXTI_GetITStatus(extiEncButton.line))
 	{
 		EXTI_ClearITPendingBit(extiEncButton.line);
@@ -156,25 +195,23 @@ void ISR_encoder_read()
 			if(UITask) UITask->encoderEvents(encEvents);
 		}
 	}
+#endif
 }
 
 volatile TFSWNum holdedFsw = TFSWNum::FSW_NONE;
+#ifndef __DEV_BOARD__
 volatile uint16_t prevKeyReg = KEY_NO_PRESS_MASK;
 volatile uint8_t debounce_counter = 0;  // ДОБАВЛЕНО: Счетчик для дебаунса
 
 void ISR_buttons_read()
 {
 	uint16_t key_reg = ~((HW_KeyInValue() & 0x7fff) ^ KEY_NO_PRESS_MASK);
-#ifndef __DEV_BOARD__
 	GPIO_ResetBits(GPIOC, GPIO_Pin_4);
-#endif
 	DMA_ClearITPendingBit(DMA1_Stream5, DMA_IT_TCIF5);
 	DMA_ClearITPendingBit(DMA1_Stream6, DMA_IT_TCIF6);
 	DMA_Cmd(DMA1_Stream6, DISABLE);
 	DMA1_Stream6->NDTR = 2;
-#ifndef __DEV_BOARD__
 	GPIO_SetBits(GPIOC, GPIO_Pin_4);
-#endif
 	DMA_Cmd(DMA1_Stream6, ENABLE);
 
 	IOTask->ledTask();
@@ -246,6 +283,8 @@ void ISR_buttons_read()
 		}
 	}
 }
+
+#endif
 
 void ISR_fsw_hold_timer()
 {

@@ -17,7 +17,7 @@ void CODEC_Init()
 	RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOA | RCC_AHB1Periph_GPIOB | RCC_AHB1Periph_GPIOC, ENABLE);
 	RCC_APB2PeriphClockCmd(RCC_APB2Periph_SYSCFG, ENABLE);
 
-#ifdef __DEV_BOARD__
+#ifdef __MONO_MOD__
 	// Preload output latches so enabling the pins cannot pulse CS or release PDN.
 	GPIO_SetBits(pinCodecCs.port, pinCodecCs.pin);
 	GPIO_ResetBits(pinCodecPdn.port, pinCodecPdn.pin);
@@ -42,7 +42,7 @@ void CODEC_Init()
 	// 3) program clock/format while ADC and DAC reset bits are zero;
 	// 4) release ADC/DAC reset only after clock mode is configured.
 	GPIO_ResetBits(pinCodecPdn.port, pinCodecPdn.pin);
-#ifndef __DEV_BOARD__
+#ifndef __MONO_MOD__
 	HW_Delay(0xffff);
 	GPIO_SetBits(pinCodecPdn.port, pinCodecPdn.pin);
 	HW_Delay(0xffffff);
@@ -66,7 +66,7 @@ void CODEC_Init()
 #endif
 }
 
-#ifdef __DEV_BOARD__
+#ifdef __MONO_MOD__
 static
 #endif
 void CODEC_Send(uint16_t data)
@@ -82,7 +82,7 @@ void CODEC_Send(uint16_t data)
 	HW_Delay(0xff);
 }
 
-#ifdef __DEV_BOARD__
+#ifdef __MONO_MOD__
 // Only TSharcTask writes SPI2. Preserve tuner/USB requests across DSP reloads.
 static volatile bool muteRequested;
 

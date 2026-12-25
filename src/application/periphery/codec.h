@@ -44,7 +44,7 @@ typedef union
 } da_data_t;
 
 void CODEC_Init();
-#ifdef __DEV_BOARD__
+#ifdef __MONO_MOD__
 bool CODEC_Service(bool ready);
 #else
 void CODEC_Send(uint16_t data);

@@ -20,7 +20,7 @@ void SPI_I2S_SendData(int, uint16_t word)
 	writes.push_back(word);
 }
 
-#ifdef __DEV_BOARD__
+#ifdef __MONO_MOD__
 static void poll(bool ready, unsigned ms)
 {
 	for(unsigned i = 0; i < ms; ++i, ++ticks)
@@ -31,7 +31,7 @@ static void poll(bool ready, unsigned ms)
 int main()
 {
 	CODEC_Init();
-#ifdef __DEV_BOARD__
+#ifdef __MONO_MOD__
 	assert(!pdn && cs && writes.empty());
 	poll(false, 5000); // MCU booted first
 	poll(true, 3); // glitch

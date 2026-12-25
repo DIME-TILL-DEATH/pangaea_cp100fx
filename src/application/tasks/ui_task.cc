@@ -42,7 +42,7 @@ void TUITask::Code()
 	extern EventGroupHandle_t startEventGroup;
 	xEventGroupSync(startEventGroup, EVENT_BIT_UITASK_STARTED, EVENT_ALL_TASK_STARTED, portMAX_DELAY);
 
-#ifndef __DEV_BOARD__
+#ifndef __MONO_MOD__
 	Preset::Change(currentPresetNumber);
 	CODEC_Send(0xa301);
 #endif

@@ -14,7 +14,7 @@ public:
 	TDisplayTask();
 
 	void SetIndicator(TIndicatorType indicatorType, dsp_indicator_source_t indicatorSource, uint8_t* indicatorParPtr = nullptr);
-#ifndef __DEV_BOARD__
+#ifndef __MONO_MOD__
     void VolIndRoutine(int32_t indLValue, int32_t indRValue);
 #else
     uint8_t meterTap() const { return m_meterTap; }
@@ -158,7 +158,7 @@ public:
 		TPos pos;
 		uint32_t leftData;
 		uint32_t rightData;
-#ifdef __DEV_BOARD__
+#ifdef __MONO_MOD__
         uint8_t tap;
 #endif
 	}TIndParam;
@@ -238,7 +238,7 @@ public:
 	};
 private:
 	TQueue *queue{nullptr};
-#ifdef __DEV_BOARD__
+#ifdef __MONO_MOD__
     volatile uint8_t m_meterTap{0xff};
 #endif
 

@@ -117,14 +117,13 @@ void HW_I2sInit()
 	DMA_Cmd(DMA1_Stream7, ENABLE);
 }
 
+#ifndef __DEV_BOARD__
 volatile uint8_t key_reg_out[2] = {0, 0};
 volatile uint16_t key_reg_in = 0xFFFF;
+#endif
 void HW_UartInit()
 {
 	USART_InitTypeDef USART_InitStructure;
-	USART_ClockInitTypeDef USART_ClockStructure;
-
-	RCC_APB1PeriphClockCmd(RCC_APB1Periph_USART2, ENABLE);
 	RCC_APB2PeriphClockCmd(RCC_APB2Periph_USART1, ENABLE);
 	USART_StructInit(&USART_InitStructure);
 
@@ -138,6 +137,15 @@ void HW_UartInit()
 	USART_Init(USART1, &USART_InitStructure);
 	USART_ITConfig(USART1, USART_IT_RXNE, ENABLE);
 
+	NVIC_InitTypeDef NVIC_InitStructure = {};
+	NVIC_InitStructure.NVIC_IRQChannelCmd = ENABLE;
+	NVIC_InitStructure.NVIC_IRQChannel = USART1_IRQn;
+	NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = NVIC_PRIORITY_MIDI_UART;
+	NVIC_Init(&NVIC_InitStructure);
+
+#ifndef __DEV_BOARD__
+    USART_ClockInitTypeDef USART_ClockStructure;
+    RCC_APB1PeriphClockCmd(RCC_APB1Periph_USART2, ENABLE);
 	//================== Keys, fsw USART ====================================================
 	USART_InitStructure.USART_Mode = USART_Mode_Tx|USART_Mode_Rx;
 	USART_InitStructure.USART_BaudRate = 2000;
@@ -186,17 +194,13 @@ void HW_UartInit()
 	DMA_InitStructure.DMA_Mode = DMA_Mode_Normal;
 	DMA_Init(DMA1_Stream6, &DMA_InitStructure);
 
-	NVIC_InitTypeDef NVIC_InitStructure;
-	NVIC_InitStructure.NVIC_IRQChannelCmd = ENABLE;
-	NVIC_InitStructure.NVIC_IRQChannel = USART1_IRQn;
-	NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = NVIC_PRIORITY_MIDI_UART;
-	NVIC_Init(&NVIC_InitStructure);
-
 	NVIC_InitStructure.NVIC_IRQChannel = DMA1_Stream5_IRQn;
 	NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = NVIC_PRIORITY_KEYS_READ;
 	NVIC_Init(&NVIC_InitStructure);
+#endif
 }
 
+#ifndef __DEV_BOARD__
 uint16_t HW_KeyInValue()
 {
 	return key_reg_in;
@@ -204,19 +208,17 @@ uint16_t HW_KeyInValue()
 
 void HW_ReadKeysEnable()
 {
-#ifndef __DEV_BOARD__
 	GPIO_ResetBits(GPIOC, GPIO_Pin_4);
-#endif
 	USART_Cmd(USART2, ENABLE);
 	DMA_Cmd(DMA1_Stream5, ENABLE);
 	DMA_ITConfig(DMA1_Stream5, DMA_IT_TC, ENABLE);
 
 	DMA1_Stream6->NDTR = 2;
-#ifndef __DEV_BOARD__
 	GPIO_SetBits(GPIOC, GPIO_Pin_4);
-#endif
 	DMA_Cmd(DMA1_Stream6, ENABLE);
 }
+
+#endif
 
 //==============================ISR================================
 extern "C" void USART1_IRQHandler()
@@ -224,10 +226,12 @@ extern "C" void USART1_IRQHandler()
 	ISR_midi_recieve();
 }
 
+#ifndef __DEV_BOARD__
 extern "C" void DMA1_Stream5_IRQHandler()
 {
 	ISR_buttons_read();
 }
+#endif
 
 extern "C" void DMA1_Stream2_IRQHandler()	//I2S
 {
@@ -256,7 +260,7 @@ extern "C" void DMA1_Stream2_IRQHandler()	//I2S
 	int32_t ccr = cr;
 	ccr = ccr >> 8;
 
-#ifndef __DEV_BOARD__
+#ifndef __MONO_MOD__
     DisplayTask->VolIndRoutine(ccl, ccr);
 #else
     (void)ccr;
