@@ -1,4 +1,5 @@
 #ifndef SD_TEST_H_
+#define SD_TEST_H_
 
 #include "appdefs.h"
 
@@ -9,9 +10,10 @@ public:
 
 	inline void Give()
 	{
+		if (!sem) return;
 		if(cortex_isr_num())
 		{
-			BaseType_t HigherPriorityTaskWoken;
+			BaseType_t HigherPriorityTaskWoken = pdFALSE;
 			sem->GiveFromISR(&HigherPriorityTaskWoken);
 			if(HigherPriorityTaskWoken)
 				TScheduler::Yeld();
@@ -20,11 +22,11 @@ public:
 			sem->Give();
 	}
 
-	static uint8_t sdInitState;
+	static volatile uint8_t sdInitState;
 
 private:
 	void Code() override;
-	TSemaphore *sem;
+	TSemaphore *sem{nullptr};
 };
 
 extern TSDTestTask *SDTestTask;

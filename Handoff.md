@@ -6,6 +6,12 @@
 **Связанный SHARC репозиторий:** [cp100fx-SHARC](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC)  
 **Основная интеграционная ветка:** `dev`
 
+## Выбор NAM на приборе
+
+На DEV_BOARD и MONO Down из главного меню открывает [NAM вместо Modules](docs/nam-browser.md). Вращение выбирает имя в /NAM, нажатие загружает A2-Full N2P1. Master работает через прежние accessors. Загрузка идёт из TFileSystemTask через TSharcTask, повторного выбора после сброса SHARC автоматически нет. На STEREO изменений в меню нет.
+
+Парные тесты на хосте проверяют загрузку двух образов, обработку ошибок, сохранение громкости и переходы меню с подменой периферии. На плате проверить сборку с SDK_embedded и новыми LDR, запас стека и heap, извлечение карты, смену профилей и отзывчивость Master. Не переносить результаты старых тестов звука на эту пару.
+
 ## Назначение
 
 STM32F405 управляет UI, хранением пресетов/настроек, MIDI, файловой системой и периферией устройства. Он также инициализирует AK4621. ADSP-21489 SHARC выполняет аудиообработку; его исходники и протокол находятся в отдельном SHARC репозитории.
@@ -53,7 +59,7 @@ STM32F405 управляет UI, хранением пресетов/настр�
 
 Не менять протокол, pin/clock ownership, READY handshake или framing отдельно от SHARC реализации. Разделять общую логику DEV_BOARD/MONO, физические выводы и старый протокол STEREO.
 
-Ветка feature/dsp-spi-control с парной SHARC feature/dsp-module-framework. Контракт в src/application/dsp_control/wire.h. MASTER и EXPRESSION управляются через имеющиеся вызовы UI, LOAD доступен в session.telemetry.load в TSharcTask::Code. Выбрана одна из шести точек индикации, реальными данными обеспечены IN и OUT. Длинные объекты остаются следующим этапом.
+Ветка feature/dsp-spi-control с парной SHARC feature/dsp-module-framework. Контракт в src/application/dsp_control/wire.h. MASTER и EXPRESSION управляются через имеющиеся вызовы UI, LOAD доступен в session.telemetry.load в TSharcTask::Code. Выбрана одна из шести точек индикации, реальными данными обеспечены IN и OUT. Для NAM используется отдельная блочная операция.
 
 Ключевые исходники:
 - `src/application/main.cc` — startup.
@@ -71,7 +77,7 @@ STM32F405 управляет UI, хранением пресетов/настр�
 
 ## Проект следующего этапа
 
-[План STM32](docs/dsp-control.md) на `feature/dsp-spi-control`, парная ветка SHARC `feature/dsp-module-framework`. Единая поставка, один runtime, управление и уровни по SPI. Короткие команды без CRC, CRC для блочной загрузки. Бинарная раскладка NAM открыта. Текущий режим DEV_BOARD сохранён. Перед изменением I²S проверить зависимости тюнера и Tap Tempo.
+[План STM32](docs/dsp-control.md) на `feature/dsp-spi-control`, парная ветка SHARC `feature/dsp-module-framework`. Единая поставка, один runtime, управление и уровни по SPI. Короткие команды без CRC, CRC для блочной загрузки. Для первого теста используется N2P1. Текущий режим DEV_BOARD сохранён. Перед изменением I²S проверить зависимости тюнера и Tap Tempo.
 
 ## Инженерные правила
 

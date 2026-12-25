@@ -90,10 +90,13 @@ struct UiQueue {
 extern UiQueue* UITask;
 void console_printf(const char* format, ...);
 
-#ifdef __STEREO_MOD__
 constexpr unsigned portMAX_DELAY = ~0u;
+#ifdef __STEREO_MOD__
 namespace System { void setStartupValues(); }
 void DSP_SendParameter(dsp_module_address_t, uint8_t, uint8_t);
 void DSP_SendPrimaryData(uint8_t*, uint8_t*, Preset::TModulesData*, uint8_t);
 void DSP_SendCab2Data(uint8_t*, uint8_t);
 #endif
+namespace kgp_sdk_libc { using std::strcmp; }
+inline void taskENTER_CRITICAL() {}
+inline void taskEXIT_CRITICAL() {}

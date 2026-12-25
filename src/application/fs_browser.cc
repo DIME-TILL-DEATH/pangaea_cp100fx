@@ -148,7 +148,9 @@ FRESULT TFsBrowser::FsMount(const emb_string &init_dir)
 
 	impulseDirExist = 1;
 	SelectDir(object);
-	PrevObject(object);
+    // Cards used for NAM may have no IR files at all.
+    if (!fs_object_list.empty()) PrevObject(object);
+    else impulseDirExist = 0;
 
 	return fs_res;
 }

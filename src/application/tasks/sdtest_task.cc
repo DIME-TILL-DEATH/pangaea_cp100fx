@@ -6,7 +6,7 @@
 #include "sdio_sd.h"
 
 
-uint8_t TSDTestTask::sdInitState = 0;
+volatile uint8_t TSDTestTask::sdInitState = 0;
 
 TSDTestTask *SDTestTask = nullptr;
 
@@ -41,8 +41,8 @@ void TSDTestTask::Code()
 				}
 				else
 				{
-					sdInitState = 1;
 					FileSystemTask->SendCommand(TFsBrowser::bcFsMount);
+					sdInitState = 1;
 				}
 			}
 		}
@@ -50,9 +50,14 @@ void TSDTestTask::Code()
 		{
 			if(sdInitState)
 			{
-				FileSystemTask->SendCommand(TFsBrowser::bcFsUmount);
-				SD_DeInit();
-				sdInitState = 0;
+                sdInitState = 0;
+#ifdef __MONO_MOD__
+                // Let an active read unwind before taking the SDIO driver down.
+                FileSystemTask->cardRemoved();
+                while (FileSystemTask->namBusy()) Delay(1);
+#endif
+                FileSystemTask->SendCommand(TFsBrowser::bcFsUmount);
+                SD_DeInit();
 			}
 		}
 	}

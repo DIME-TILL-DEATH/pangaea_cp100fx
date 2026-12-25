@@ -8,10 +8,20 @@
 
 #include "preset.h"
 
+#ifdef __MONO_MOD__
+#include "../dsp_control/nam_transfer.h"
+#endif
+
 class TSharcTask: public TTask
+#ifdef __MONO_MOD__
+    , public Nam::Link
+#endif
 {
 public:
     TSharcTask();
+#ifdef __MONO_MOD__
+    Nam::Status namTransaction(const Nam::Request& request) override;
+#endif
 
     using Result = DspControl::SubmitResult;
     Result setParameter(WireModule module, uint8_t parameter, uint8_t value);
@@ -66,6 +76,10 @@ private:
     }TSharcCmd;
 
     TQueue *queue{nullptr};
+#ifdef __MONO_MOD__
+    TQueue *namRequests{nullptr};
+    TQueue *namReplies{nullptr};
+#endif
 
     Result enqueue(TSharcCmd& cmd);
 };

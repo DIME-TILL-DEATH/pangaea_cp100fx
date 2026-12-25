@@ -20,6 +20,7 @@ static unsigned count, position, starts, ends;
 static volatile unsigned *dma;
 static bool tx, selected, rising, grant, overflow, busy, ready = true;
 static int failAt = -1;
+extern "C" void cutNextFrame(int positionToCut) { failAt = positionToCut; }
 static bool suppressReturn, suppressGrant;
 static cp100fx_audio_perf_t perf;
 GPIO_TypeDef port;
@@ -302,6 +303,8 @@ int main(int argc, char **)
     assert(pdn && session.online && writes[writes.size()-2]==0xa102);
     extern void testAccessors();
     testAccessors();
+    extern void testNam();
+    testNam();
     assert(starts==ends);
     std::printf("Paired transport and codec restart PASS (%s first, %u selections)\n",
         dspFirst ? "DSP" : "MCU", starts);

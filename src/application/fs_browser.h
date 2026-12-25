@@ -41,6 +41,9 @@ public:
 		bcAction,
 		bcLoadImp,
 		bcStartup,
+#ifdef __MONO_MOD__
+        bcNam,
+#endif
 	} browse_command_t;
 
 	TFsBrowser();

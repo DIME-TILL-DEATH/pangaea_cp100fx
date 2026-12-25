@@ -1,0 +1,48 @@
+#include "nambrowsermenu.h"
+#include <cstdio>
+#include <cstring>
+
+AbstractMenu* currentMenu;
+Screen screen;
+Screen* DisplayTask = &screen;
+FileWorker worker;
+FileWorker* FileSystemTask = &worker;
+int TSDTestTask::sdInitState;
+
+int main()
+{
+    AbstractMenu parent;
+    NamBrowserMenu menu(&parent);
+    menu.show();
+    assert(currentMenu == &menu && screen.rows[1] == "MicroSD not ready");
+    TSDTestTask::sdInitState = 1;
+    worker.view.state = Nam::Result::Selected;
+    std::strcpy(worker.view.name, "01234567890123456789Full.N2P1");
+    menu.task();
+    assert(worker.last == Nam::Action::Open && screen.rows[2] == "Full.N2P1");
+    menu.encoderClockwise();
+    assert(worker.last == Nam::Action::Next);
+    menu.encoderCounterClockwise();
+    assert(worker.last == Nam::Action::Previous);
+    menu.encoderPressed();
+    assert(worker.last == Nam::Action::Load);
+    worker.busy = true;
+    worker.view.state = Nam::Result::Sending;
+    worker.view.percent = 50;
+    menu.task();
+    assert(screen.rows[3].find("50%") != std::string::npos);
+    worker.view.percent = 100;
+    worker.view.state = Nam::Result::Checking;
+    menu.task();
+    assert(screen.rows[3] == "Checking on DSP");
+    worker.view.state = Nam::Result::Switching;
+    menu.task();
+    assert(screen.rows[3] == "Switching profile");
+    menu.key2();
+    assert(parent.master);
+    worker.view.state = Nam::Result::Playing;
+    worker.busy = false;
+    menu.task();
+    assert(screen.rows[3] == "Profile loaded");
+    puts("NAM menu, card detection, browsing, confirmation, progress and Master shortcut PASS");
+}

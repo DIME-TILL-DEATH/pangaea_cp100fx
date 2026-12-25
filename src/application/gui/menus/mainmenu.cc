@@ -1,4 +1,5 @@
 #include "mainmenu.h"
+#include "modulesmenu/nambrowsermenu.h"
 
 #include "system.h"
 #include "modules.h"
@@ -114,7 +115,11 @@ void MainMenu::keyDown()
 {
 	if(m_preselectedPresetNum != currentPresetNumber) return;
 
-	shownChildMenu = new ModulesMenu(this);
+#ifdef __MONO_MOD__
+    shownChildMenu = new NamBrowserMenu(this);
+#else
+    shownChildMenu = new ModulesMenu(this);
+#endif
 	shownChildMenu->show();
 
 	restartBlinking(0);

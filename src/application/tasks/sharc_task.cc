@@ -15,6 +15,21 @@ TSharcTask::TSharcTask() :
 {
 }
 
+#ifdef __MONO_MOD__
+// Single producer: FileSystemTask. Queues copy both payload and reply.
+// Only the filesystem worker waits, never the UI, ISR or audio callback.
+Nam::Status TSharcTask::namTransaction(const Nam::Request& request)
+{
+    if (!namRequests || !namReplies || !namRequests->IsCreated() || !namReplies->IsCreated())
+        return {};
+    Nam::Request copy = request;
+    if (namRequests->SendToBack(&copy, 0) != TQueue::qsrPass) return {};
+    Nam::Status result = {};
+    namReplies->Receive(&result, portMAX_DELAY);
+    return result;
+}
+#endif
+
 void TSharcTask::Code()
 {
     queue = new TQueue(queueCapacity, sizeof(TSharcCmd));
@@ -24,6 +39,8 @@ void TSharcTask::Code()
     }
 
 #ifdef __MONO_MOD__
+    namRequests = new TQueue(1, sizeof(Nam::Request));
+    namReplies = new TQueue(1, sizeof(Nam::Status));
     const bool busReady = DspBus::init();
     static DspControl::Session session;
     while (true) {
@@ -39,6 +56,14 @@ void TSharcTask::Code()
         if (session.service(busReady && DspBus::audioReady(),
                             xTaskGetTickCount() * portTICK_PERIOD_MS, DisplayTask->meterTap(), levels))
             DisplayTask->showLevels(levels.tap, levels.left, levels.right);
+        // FileSystemTask owns the file. Limit bulk to one exchange per pass.
+        if (namRequests && namRequests->IsCreated() && namRequests->MessagesWaiting()) {
+            Nam::Request request;
+            namRequests->Receive(&request, 0);
+            Nam::Status response = {};
+            if (session.online) response = Nam::exchange(request);
+            namReplies->SendToBack(&response, 0);
+        }
     }
 #else
     System::setStartupValues();

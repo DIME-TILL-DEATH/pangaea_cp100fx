@@ -6,10 +6,22 @@ dsp=${SHARC_SOURCE:-../../../cp100fx-SHARC/sharc-cces/source}
 mcu=../../src/application/dsp_control
 cmp "$dsp/control/wire.h" "$mcu/wire.h"
 build=$(mktemp -d)
-trap 'rm -f "$build"/*.o "$build"/*.h "$build/test"; rmdir "$build"' EXIT
+trap 'rm -f "$build"/*.o "$build"/*.h "$build"/*.bin "$build/test"; rmdir "$build"' EXIT
+export NAM_FIRST="$build/first.bin" NAM_SECOND="$build/second.bin" NAM_UNSAFE="$build/unsafe.bin"
+PYTHONPATH="$dsp/nam/tools" python3 - <<'PYTHON'
+import os
+import nam_a2_full_pack as pack
+for target, scale in (("NAM_FIRST", 0.00031), ("NAM_SECOND", 0.00027), ("NAM_UNSAFE", 0.00019)):
+    weights = [((i % 251) - 125) * scale for i in range(12146)]
+    segments, rings = pack.place(weights, 8, pack.MODEL_BASE)
+    if target == "NAM_UNSAFE":
+        segments[0] = (0x1234, segments[0][1])
+    with open(os.environ[target], "wb") as stream:
+        stream.write(pack.encode_image(segments, rings, pack.MODEL_BASE))
+PYTHON
 flags="-O2 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all"
-for src in audio/audio audio/meters control/registers control/transport; do
-    "${CC:-cc}" -std=c99 $flags -Wno-unknown-pragmas -c "$dsp/$src.c" -o "$build/${src##*/}.o"
+for src in audio/audio audio/meters control/registers control/transport control/system_registers control/master_registers control/nam_registers dsp/dsp_chain dsp/nam_update ../tests/mock/nam_backend; do
+    "${CC:-cc}" -std=c99 $flags -Wno-unknown-pragmas -Ddm= -c "$dsp/$src.c" -o "$build/${src##*/}.o"
 done
 app=../../src/application
 periphery=$app/periphery
@@ -19,6 +31,16 @@ for header in preset sharc modules console_helpers system eeprom display_task su
 done
 "${CXX:-c++}" -std=c++11 $flags -I"$periphery" test_keys.cc -o "$build/test"
 "$build/test"
+menu=$app/gui/menus/modulesmenu
+for header in abstractmenu sdtest_task filesystem_task; do
+    echo '#include "menu.h"' > "$build/$header.h"
+done
+# Compile the actual menu separately from the DSP task's display double.
+echo '#include "menu.h"' > "$build/display_task.h"
+"${CXX:-c++}" -std=c++11 $flags -D__MONO_MOD__ -I../codec -I"$build" -Icontrol_mock \
+    -I"$app" -I"$menu" test_nam_menu.cc "$menu/nambrowsermenu.cc" -o "$build/test"
+"$build/test"
+echo '#include "platform.h"' > "$build/display_task.h"
 for defs in "-D__MONO_MOD__ -D__DEV_BOARD__" "-D__MONO_MOD__"; do
     echo "Testing $defs"
     "${CXX:-c++}" -std=c++11 $flags $defs -Imock -I"$periphery" test_boot.cc -o "$build/test"
@@ -28,13 +50,13 @@ for defs in "-D__MONO_MOD__ -D__DEV_BOARD__" "-D__MONO_MOD__"; do
         -c "$periphery/codec.cc" -o "$build/codec.o"
     "${CXX:-c++}" -std=gnu++14 $flags -Wno-pedantic $defs -I../codec -I"$build" -Icontrol_mock \
         -I"$app" -include control_mock/platform.h -c "$app/console/translator.cc" -o "$build/translator.o"
-    for src in tasks/sharc_task accessors/master_setters accessors/gate_setters accessors/parameter_setter; do
+    for src in tasks/sharc_task accessors/master_setters accessors/gate_setters accessors/parameter_setter storage/nam_library; do
         "${CXX:-c++}" -std=c++20 $flags $defs -I../codec -I"$build" -Icontrol_mock -I"$app/console" -I"$app" \
             -I"$app/tasks" -include control_mock/platform.h -c "$app/$src.cc" -o "$build/${src##*/}.o"
     done
     "${CXX:-c++}" -std=c++11 $flags $defs -I"$dsp" -I"$mcu" \
-        -I"$build" -Icontrol_mock -I"$app/console" -I"$app" -I"$app/tasks" -I"$app/accessors" test_accessors.cc \
-        -I../codec -isystem "$periphery" paired.cc "$mcu/frame.cc" "$mcu/parameters.cc" "$mcu/telemetry.cc" "$mcu/session.cc" \
+        -I"$build" -Icontrol_mock -I"$app/console" -I"$app" -I"$app/tasks" -I"$app/accessors" test_accessors.cc test_nam.cc \
+        -I../codec -isystem "$periphery" paired.cc "$mcu/nam_transfer.cc" "$mcu/frame.cc" "$mcu/parameters.cc" "$mcu/telemetry.cc" "$mcu/session.cc" \
         "$build"/*.o -o "$build/test"
     "$build/test"
     "$build/test" dsp-first

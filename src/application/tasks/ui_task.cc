@@ -13,6 +13,7 @@
 
 #include "display_task.h"
 #include "io_task.h"
+#include "filesystem_task.h"
 
 #include "mainmenu.h"
 #include "usbmenu.h"
@@ -91,7 +92,11 @@ void TUITask::Code()
 
 			case UI_TASK:
 			{
-				if((GPIOA->IDR & GPIO_Pin_9) && !usbMenu->isConnected() && currentMenu->menuType() != MENU_USB_SELECT)
+				if((GPIOA->IDR & GPIO_Pin_9)
+#ifdef __MONO_MOD__
+                    && !FileSystemTask->namBusy()
+#endif
+                    && !usbMenu->isConnected() && currentMenu->menuType() != MENU_USB_SELECT)
 				{
 					if(usbMenu) currentMenu->showChild(usbMenu);
 				}

@@ -4,6 +4,10 @@
 
 #include "display_task.h"
 #include "ui_task.h"
+#ifdef __MONO_MOD__
+#include "sharc_task.h"
+#include "sdtest_task.h"
+#endif
 
 
 TFileSystemTask *FileSystemTask = nullptr;
@@ -35,7 +39,23 @@ void TFileSystemTask::Code()
 	{
 		queue->Receive((void*)&browse_command, portMAX_DELAY);
 
-		fileBrowser->Browse(browse_command, object);
+#ifdef __MONO_MOD__
+        if (browse_command == TFsBrowser::bcNam) {
+            if (TSDTestTask::sdInitState == 1) library.perform(namAction, *SharcTask);
+            else library.unmount();
+            namPending = false;
+            UITask->refreshMenu();
+            continue;
+        }
+        if (browse_command == TFsBrowser::bcFsUmount) {
+            library.unmount();
+            UITask->refreshMenu();
+        }
+#endif
+        fileBrowser->Browse(browse_command, object);
+#ifdef __MONO_MOD__
+        if (browse_command == TFsBrowser::bcFsMount) library.mounted();
+#endif
 	}
 }
 //------------------------------------------------------------------------------
@@ -62,3 +82,16 @@ TFileSystemTask::TResponse TFileSystemTask::GetResponseBlocking()
 	responseQueue->Receive((void*)&response, portMAX_DELAY);
 	return response;
 }
+
+#ifdef __MONO_MOD__
+// One UI request at a time. Never hold a reference to a menu while loading.
+void TFileSystemTask::requestNam(Nam::Action action)
+{
+    if (namPending) return;
+    namAction = action;
+    namPending = true;
+    auto command = TFsBrowser::bcNam;
+    if (queue->SendToBack(&command, 0) != TQueue::qsrPass)
+        namPending = false;
+}
+#endif

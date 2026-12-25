@@ -22,4 +22,10 @@ inline void writeU16LE(uint8_t *p, uint16_t value)
     p[0] = uint8_t(value);
     p[1] = uint8_t(value >> 8);
 }
+
+inline void writeU32LE(uint8_t *p, uint32_t value)
+{
+    writeU16LE(p, uint16_t(value));
+    writeU16LE(p + 2, uint16_t(value >> 16));
+}
 }

@@ -4,6 +4,8 @@ This repository contains the STM32-side firmware for the CP100FX guitar processo
 
 [Контракт управления](docs/control-architecture.md) описывает панель, USB Serial, MIDI, дескрипторы и передачу параметров. [Загрузка и SPI](docs/dsp-control.md) описывает платозависимые настройки и испытания.
 
+[Выбор и загрузка A2-Full с карты памяти](docs/nam-browser.md) для DEV_BOARD и MONO.
+
 ## Responsibilities
 The STM32 firmware is responsible for:
 - startup and peripheral initialization;
