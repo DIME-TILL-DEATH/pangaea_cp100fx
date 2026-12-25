@@ -7,7 +7,7 @@
 
 #include "system.h"
 
-#include "io_task.h"
+#include "panel/panel.h"
 #include "sdtest_task.h"
 
 #ifdef __DEV_BOARD__
@@ -18,7 +18,6 @@
 
 	TExtiLine extiEncA = {EXTI_PortSourceGPIOC, EXTI_PinSource4, EXTI_Line4};
 	TExtiLine extiEncB = {EXTI_PortSourceGPIOC, EXTI_PinSource5, EXTI_Line5};
-	TExtiLine extiEncButton = {EXTI_PortSourceGPIOC, EXTI_PinSource6, EXTI_Line6};
 #else
 	TControlPin pinEncA = {GPIOC, GPIO_Pin_13};
 	TControlPin pinEncB = {GPIOC, GPIO_Pin_14};
@@ -26,7 +25,6 @@
 
 	TExtiLine extiEncA = {EXTI_PortSourceGPIOC, EXTI_PinSource13, EXTI_Line13};
 	TExtiLine extiEncB = {EXTI_PortSourceGPIOC, EXTI_PinSource14, EXTI_Line14};
-	TExtiLine extiEncButton = {EXTI_PortSourceGPIOC, EXTI_PinSource15, EXTI_Line15};
 #endif
 
 TControlPin pinSdDetect = {GPIOA, GPIO_Pin_8};
@@ -126,21 +124,12 @@ void HW_ExtiInit()
 
 	SYSCFG_EXTILineConfig(extiEncA.portSource, extiEncA.pinSource);
 	SYSCFG_EXTILineConfig(extiEncB.portSource, extiEncB.pinSource);
-#ifndef __DEV_BOARD__
-	SYSCFG_EXTILineConfig(EXTI_PortSourceGPIOC, EXTI_PinSource15);
-#endif
-
 	EXTI_InitStruct.EXTI_Mode = EXTI_Mode_Interrupt;
 	EXTI_InitStruct.EXTI_Trigger = EXTI_Trigger_Falling;
 	EXTI_InitStruct.EXTI_LineCmd = ENABLE;
 
 	EXTI_InitStruct.EXTI_Line = extiEncB.line;
 	EXTI_Init(&EXTI_InitStruct);
-
-#ifndef __DEV_BOARD__
-    EXTI_InitStruct.EXTI_Line = extiEncButton.line;
-    EXTI_Init(&EXTI_InitStruct);
-#endif
 
 	SYSCFG_EXTILineConfig(extiSdDetect.portSource, extiSdDetect.pinSource);
 	EXTI_InitStruct.EXTI_Trigger = EXTI_Trigger_Rising_Falling;
@@ -259,7 +248,7 @@ extern "C" void EXTI9_5_IRQHandler()
 #if defined(__MONO_MOD__) && !defined(__DEV_BOARD__)
     DspBus::readyIrq();
 #else
-    ISR_encoder_read();
+    Panel::encoderIrq();
 #endif
 }
 
@@ -274,6 +263,6 @@ extern "C" void EXTI15_10_IRQHandler()
         if (SDTestTask) SDTestTask->Give();
     }
 #endif
-    ISR_encoder_read();
+    Panel::encoderIrq();
 #endif
 }

@@ -2,8 +2,8 @@
 // link/DMA and the source of the ISR statistics are simulated.
 #include <cassert>
 #include <cstdio>
-#include "master.h"
-#include "service.h"
+#include "frame.h"
+#include "session.h"
 #include "bus.h"
 #include "codec.h"
 #include <vector>
@@ -117,30 +117,54 @@ int main(int argc, char **)
 {
     cp100fx_audio_init();
     cp100fx_set_master_volume(32);
+    perf.sequence = 0x11223344;
+    perf.avg_256_cycles = 100123;
+    perf.window_max_cycles = 219333;
+    perf.last_handler_cycles = 185987;
+    perf.handler_over_budget = 1;
+    perf.over_budget = 2;
+    perf.late_entry = 3;
+    perf.repeated_half = 4;
+    perf.rx_reused = 5;
+    perf.tx_active_after_pack = 6;
     perf.budget_cycles = 262144;
     perf.windows = 42;
     perf.blocks = 0xfedcba98u;
     perf.max_handler_cycles = 230444;
     perf.mode1_failures = 0xaabbccddu;
     control_start();
-    using namespace DspMaster;
+    using namespace DspControl;
+    uint8_t bytes[2];
+    DspFrame::writeU16LE(bytes, 0x1234);
+    assert(bytes[0] == 0x34 && bytes[1] == 0x12);
+    assert(validate({WIRE_MASTER, WIRE_LEVEL, Width::U16, 1}) == SubmitResult::WrongType);
+    assert(validate({WIRE_MASTER, WIRE_LEVEL, Width::U8, 128}) == SubmitResult::OutOfRange);
+    assert(!writeParameter({WIRE_MASTER, WIRE_PARAMS, Width::U16, 0x1234}));
+    assert(!writeParameter({WIRE_SYSTEM, WIRE_INFO, Width::U8, 1}));
+    assert(!writeParameter({WIRE_NAM, WIRE_LEVEL, Width::U8, 1}));
     assert(probe());
     uint32_t budget = 123;
     assert(readBudget(budget) && budget == 262144);
     Performance v;
     assert(readLoad(v) && v.blocks == perf.blocks && v.windows == 42 && v.peak == 230444);
-    uint32_t faults[8];
-    assert(readFaults(faults) && faults[7] == perf.mode1_failures);
-    assert(setVolume(100, 64));
-    assert(setControl(WIRE_LEVEL, 110));
-    uint8_t a,b;
-    assert(readVolume(a,b) && a == 110 && b == 64);
-    assert(!setVolume(0,128) && !setControl(WIRE_PARAMS,42));
+    assert(v.sequence == perf.sequence && v.budget == perf.budget_cycles);
+    assert(v.average == perf.avg_256_cycles && v.windowPeak == perf.window_max_cycles);
+    assert(v.last == perf.last_handler_cycles);
+    Faults faults;
+    assert(readFaults(faults) && faults.mode1Failures == perf.mode1_failures);
+    assert(faults.sequence == perf.sequence && faults.handlerOverBudget == 1);
+    assert(faults.overBudget == 2 && faults.lateEntry == 3 && faults.repeatedHalf == 4);
+    assert(faults.rxReused == 5 && faults.txActiveAfterPack == 6);
+    assert(setVolume({100, 64}));
+    assert(writeParameter({WIRE_MASTER, WIRE_LEVEL, Width::U8, 110}));
+    MasterSettings volume;
+    assert(readVolume(volume) && volume.level == 110 && volume.expression == 64);
+    assert(!setVolume({0,128}) && !writeParameter({WIRE_MASTER, WIRE_PARAMS, Width::U8, 42}));
     // Cut CS at each octet, including the two header octets.
     for (int i=0; i<4; ++i) {
         failAt = i;
-        assert(!setVolume(1,2));
-        assert(readVolume(a,b) && a==110 && b==64);
+        assert(!setVolume({1,2}));
+        assert(readVolume(volume) && volume.level==110 && volume.expression==64);
     }
     for (int i=0; i<34; ++i) {
         failAt = i;
@@ -158,7 +182,7 @@ int main(int argc, char **)
     DspBus::begin(); byte(WIRE_MASTER); byte(WIRE_PARAMS);
     assert(DspBus::waitSignal(true));
     byte(1); byte(255); release();
-    assert(readVolume(a,b) && a==110 && b==64);
+    assert(readVolume(volume) && volume.level==110 && volume.expression==64);
     DspBus::begin(); byte(WIRE_SYSTEM); byte(WIRE_BUDGET);
     assert(!DspBus::waitSignal(true)); release();
     DspBus::begin(); byte(0xff); byte(0xff);
@@ -175,7 +199,7 @@ int main(int argc, char **)
     assert(cp100fx_get_master_volume()==110);
     ready=false; assert(!probe()); ready=true;
     busy=true; assert(!readLoad(v)); busy=false;
-    suppressGrant=true; assert(!setControl(WIRE_LEVEL, 77)); suppressGrant=false;
+    suppressGrant=true; assert(!writeParameter({WIRE_MASTER, WIRE_LEVEL, Width::U8, 77})); suppressGrant=false;
     suppressReturn=true; budget=123;
     assert(!readBudget(budget) && budget==123); suppressReturn=false;
     assert(probe());
@@ -191,15 +215,14 @@ int main(int argc, char **)
     for (uint8_t tap=TAP_PREAMP;tap<TAP_COUNT;tap++)
         assert(readLevels(tap, levels) && !levels.flags && !levels.left && !levels.right);
 
-    using namespace DspControl;
+    Session session;
     CODEC_Init();
     cp100fx_audio_init();
     control_start();
     headers.clear();
     const bool dspFirst = argc > 1;
-    assert(start() == 127);
     auto step = [&](bool pinReady, uint8_t tap) {
-        const bool update = service(pinReady, ticks, tap, levels);
+        const bool update = session.service(pinReady, ticks, tap, levels);
         ++ticks;
         return update;
     };
@@ -222,25 +245,27 @@ int main(int argc, char **)
     assert(run(true,160)==1);
     assert((writes == std::vector<uint16_t>{0xa264,0xa103,0xa301}));
     assert(headers[2]==0x8011 && headers[3]==0x8012 && headers[4]==0x8021);
-    assert(diagnostics.online && diagnostics.sessions==1 && diagnostics.budget==262144);
-    assert(diagnostics.peak==230444 && diagnostics.faults[7]==perf.mode1_failures);
+    assert(session.online && session.sessions==1 && session.telemetry.load.budget==262144);
+    assert(session.telemetry.load.peak==230444 && session.telemetry.faults.mode1Failures==perf.mode1_failures);
     run(true,1200);
     for (auto header : headers) assert(header != 0x817f);
-    requestMaster(3); requestMaster(77); requestExpression(43);
+    session.accept({WIRE_MASTER, WIRE_LEVEL, Width::U8, 3});
+    session.accept({WIRE_MASTER, WIRE_LEVEL, Width::U8, 77});
+    session.accept({WIRE_MASTER, WIRE_EXPRESSION, Width::U8, 43});
     assert(!step(true, TAP_INPUT));
-    assert(readVolume(a,b) && a==77 && b==43);
+    assert(readVolume(volume) && volume.level==77 && volume.expression==43);
     assert(!step(true, TAP_INPUT)); // same window, no redraw
     assert(step(true,TAP_OUTPUT));
     // Reload only the DSP. No MCU initialization or user input follows.
     run(false,1);
-    assert(!pdn && !diagnostics.online);
+    assert(!pdn && !session.online);
     cp100fx_audio_init();
     control_start();
     headers.clear();
     run(false,50);
     assert(!pdn && headers.empty() && cp100fx_get_master_volume()==127);
     run(true,170);
-    assert(pdn && diagnostics.online && diagnostics.sessions==2);
+    assert(pdn && session.online && session.sessions==2);
     assert(cp100fx_get_master_volume()==77 && cp100fx_get_expression_volume()==43);
     assert(writes.size()==6 && headers[0]==0x8000 && headers[1]==0x017f && headers[2]==0x8011);
     // Reset during codec startup. A new gain must be sent before release.
@@ -250,31 +275,33 @@ int main(int argc, char **)
     run(false,1);
     assert(!pdn);
     run(true,9);
-    requestMaster(9);
+    session.accept({WIRE_MASTER, WIRE_LEVEL, Width::U8, 9});
     run(true,5);
     assert(!pdn && cp100fx_get_master_volume()==9);
     run(true,170);
-    assert(diagnostics.sessions==3 && writes.size()==9);
+    assert(session.sessions==3 && writes.size()==9);
     // Lost grant despite a low idle pin. Recover even when no edge was sampled.
-    requestMaster(12);
+    session.accept({WIRE_MASTER, WIRE_LEVEL, Width::U8, 12});
     failAt=1;
     step(true, TAP_INPUT);
-    assert(!pdn && !diagnostics.online && diagnostics.errors==1);
+    assert(!pdn && !session.online && session.errors==1);
     unsigned before=starts;
     run(true,49);
     assert(starts==before);
     run(true,185);
-    assert(diagnostics.online && cp100fx_get_master_volume()==12);
+    assert(session.online && cp100fx_get_master_volume()==12);
     // Low READY with no valid INFO must keep PDN low.
     run(false,1);
     suppressGrant=true;
     run(true,150);
-    assert(!pdn && !diagnostics.online);
+    assert(!pdn && !session.online);
     suppressGrant=false;
     run(false,1);
     CODEC_Mute();
     run(true,205);
-    assert(pdn && diagnostics.online && writes[writes.size()-2]==0xa102);
+    assert(pdn && session.online && writes[writes.size()-2]==0xa102);
+    extern void testAccessors();
+    testAccessors();
     assert(starts==ends);
     std::printf("Paired transport and codec restart PASS (%s first, %u selections)\n",
         dspFirst ? "DSP" : "MCU", starts);

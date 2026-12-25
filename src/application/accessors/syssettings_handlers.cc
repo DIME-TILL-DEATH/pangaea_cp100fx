@@ -1,6 +1,7 @@
 #include "syssettings_handlers.h"
 
 #include "adc.h"
+#include "master_setters.h"
 #include "gpio.h"
 
 #include "system.h"
@@ -209,7 +210,7 @@ void expr_on_setter(uint32_t value)
 	{
 		ADC_SetState(0);
 		sys_para[System::EXPR_TYPE] &= 0x7f;
-		SharcTask->setParameter(DSP_ADDRESS_MASTER_VOLUME_CONTROL, 127, 0);
+		master_expression_setter(MASTER_MAX);
 	}
 	else
 	{
@@ -230,7 +231,7 @@ void expr_type_setter(uint32_t value)
 	HW_AdcPinInit();
 
 	if((sys_para[System::EXPR_TYPE] & 0x7f) > EXPR_TYPE_VOL_ALT)
-		SharcTask->setParameter(DSP_ADDRESS_MASTER_VOLUME_CONTROL, 127, 0);
+		master_expression_setter(MASTER_MAX);
 
 	console_printf("%s\r%02x\n", exprTypeParamDesc.handlerStr, sys_para[System::EXPR_TYPE]);
 	EEPROM_DelayedSaveSystemData();

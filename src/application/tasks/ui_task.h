@@ -131,7 +131,7 @@ private:
 	{
 		if(cortex_isr_num())
 		{
-			BaseType_t HigherPriorityTaskWoken;
+			BaseType_t HigherPriorityTaskWoken = pdFALSE;
 			TQueue::TQueueSendResult result;
 			result = cmdQueue->SendToBackFromISR(cmd, &HigherPriorityTaskWoken);
 			if(HigherPriorityTaskWoken)

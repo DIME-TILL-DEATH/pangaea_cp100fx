@@ -8,7 +8,6 @@
 
 #include "display_task.h"
 #include "io_task.h"
-#include "sharc_task.h"
 
 #include "realparam.h"
 #include "customparam.h"
@@ -177,8 +176,6 @@ void MasterEqMenu::keyDown()
 	}
 
 	EEPROM_SaveSystemData();
-
-	SharcTask->setParameter(DSP_ADDRESS_MODULES_ENABLE, ENABLE_MASTER_EQ, sys_para[System::MASTER_EQ_ON]);
 }
 
 void MasterEqMenu::key1()

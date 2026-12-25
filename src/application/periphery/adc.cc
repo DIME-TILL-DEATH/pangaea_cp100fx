@@ -1,7 +1,6 @@
 #include "adc.h"
 
 #include "gpio.h"
-#include "adc.h"
 
 #include "system.h"
 #include "preset.h"
@@ -9,7 +8,7 @@
 
 #include "controllers_task.h"
 #include "midi_task.h"
-#include "sharc_task.h"
+#include "master_setters.h"
 #include "ui_task.h"
 
 volatile uint16_t adc_low;
@@ -106,8 +105,7 @@ void EXPR_Routine(void)
 
 	if((sys_para[System::EXPR_TYPE] & 0x7f) < EXPR_TYPE_CC_STD)
 	{
-		SharcTask->setParameter(DSP_ADDRESS_MASTER_VOLUME_CONTROL, adc_bu2);
-		UITask->refreshMenu();
+		UITask->setParam(master_expression_setter, adc_bu2);
 	}
 	else
 	{
@@ -122,9 +120,9 @@ void EXPR_StoreLevel()
 	if((sys_para[System::EXPR_TYPE] & 0x7f) < EXPR_TYPE_CC_STD)
 	{
 		if(sys_para[System::EXPR_STORE_LEVEL])
-			SharcTask->setParameter(DSP_ADDRESS_MASTER_VOLUME_CONTROL, adc_bu2);
+			UITask->setParam(master_expression_setter, adc_bu2);
 		else
-			SharcTask->setParameter(DSP_ADDRESS_MASTER_VOLUME_CONTROL, 127);
+			UITask->setParam(master_expression_setter, 127);
 	}
 	adc_bu1[1] = adc_bu1[0];
 	adc_bu1[0] = adc_bu2;

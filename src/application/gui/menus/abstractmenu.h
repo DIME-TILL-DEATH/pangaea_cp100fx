@@ -4,7 +4,7 @@
 #include "appdefs.h"
 
 #include "stringoutparam.h"
-#include "io_task.h"
+#include "../../input/events.h"
 
 enum gui_menu_type
 {

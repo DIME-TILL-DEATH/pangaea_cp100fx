@@ -1,6 +1,6 @@
 #include "appdefs.h"
 #include "bus.h"
-#include "master.h"
+#include "telemetry.h"
 #include "led.h"
 #include <initializer_list>
 #include <cassert>
@@ -45,7 +45,7 @@ int main()
     // No DSP grant, stuck RXNE, overrun and busy before select.
     for (unsigned status : {3u,2u,66u,130u}) {
         regs.SR=status;
-        assert(!DspMaster::probe());
+        assert(!DspControl::probe());
         assert(regs.CR1==codec && !selected);
     }
     puts("SPI2 mode, timeout and CS recovery PASS");

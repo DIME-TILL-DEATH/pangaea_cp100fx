@@ -4,7 +4,7 @@
 
 #include "display_task.h"
 #include "io_task.h"
-#include "sharc_task.h"
+#include "parameter_setter.h"
 
 
 BaseParam::BaseParam(gui_param_type paramType, TParamDescriptor* paramDescriptor)
@@ -116,26 +116,7 @@ void BaseParam::decreaseParam()
 
 void BaseParam::setData()
 {
-	if(!m_descriptor) return;
-
-	if(m_descriptor->setterHandler)
-	{
-		int32_t data = 0;
-		kgp_sdk_libc::memcpy(&data, m_descriptor->ptr, m_byteSize);
-		m_descriptor->setterHandler(data);
-		return;
-	}
-
-	if(m_descriptor->dspPosition == NOT_SEND_POS) return;
-
-	for(uint8_t i=0; i<m_byteSize; i++)
-	{
-		if(m_descriptor->dspPosition == PARAM_EQUAL_POS)
-			SharcTask->setParameter(m_descriptor->dspAddress, *((uint8_t*)m_descriptor->ptr + i) + m_offset, 0);
-		else
-			SharcTask->setParameter(m_descriptor->dspAddress,	m_descriptor->dspPosition + i,
-					*((uint8_t*)m_descriptor->ptr + m_byteSize - 1 - i) + m_offset);
-	}
+    if (m_descriptor) apply_descriptor(*m_descriptor, m_byteSize, m_offset);
 }
 
 void BaseParam::printParam(uint8_t yDisplayPosition)

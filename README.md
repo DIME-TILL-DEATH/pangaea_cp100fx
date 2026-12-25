@@ -2,6 +2,8 @@
 
 This repository contains the STM32-side firmware for the CP100FX guitar processor. The STM32 application manages product-level functions and coordinates the dedicated SHARC DSP in normal product modes.
 
+[Контракт управления](docs/control-architecture.md) описывает панель, USB Serial, MIDI, дескрипторы и передачу параметров. [Загрузка и SPI](docs/dsp-control.md) описывает платозависимые настройки и испытания.
+
 ## Responsibilities
 The STM32 firmware is responsible for:
 - startup and peripheral initialization;

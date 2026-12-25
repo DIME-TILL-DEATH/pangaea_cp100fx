@@ -84,14 +84,14 @@ void TTunerTask::Enable(TTunerMode tunerMode, int16_t samplesToSend)
 	tunerEnabled = true;
 
 	CODEC_Mute();
-	SharcTask->setParameter(DSP_ADDRESS_TUNER_PROCESS, 0);	// blinking TAP off
+	SharcTask->setParameter(DSP_ADDRESS_TUNER_PROCESS, 0, 0);	// blinking TAP off
 	SharcTask->setParameter(DSP_ADDRESS_IND_SRC, DSP_INDICATOR_IN, 0);
 }
 
 void TTunerTask::Disable()
 {
 	tunerEnabled = false;
-	SharcTask->setParameter(DSP_ADDRESS_TUNER_PROCESS, 1);
+	SharcTask->setParameter(DSP_ADDRESS_TUNER_PROCESS, 1, 0);
 	CODEC_Unmute();
 }
 

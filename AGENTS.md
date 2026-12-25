@@ -25,10 +25,18 @@ Do not start new DSP effects or broad refactoring unless explicitly requested. P
 - src/application/main.cc — startup order and FreeRTOS task creation.
 - src/application/periphery/sharc.cc — SHARC reset/loader, ready handshake, SPI data/parameter transfers and board-specific READY/RESET/CS pins (DEV_BOARD: PC15/PC0/PB14; MONO/STEREO: PB9/PA0/PA1).
 - src/application/periphery/codec.cc — AK4621 power-up/register writes and board-specific PDN/CS pins (DEV_BOARD: PB8/PB9; MONO/STEREO: PA10/PC7).
+- src/application/periphery/panel/ and input/ — board drivers, normalized user input and events.
 - src/application/periphery/gpio.cc — encoder and peripheral pins; DEV_BOARD uses encoder PC4/PC5/PC6, keeps PB14 pulled up during boot, and keeps PC7 (MCLKI) input/Hi-Z. SPI2 pins are PB13/PC2/PC3.
 - src/application/tasks/sharc_task.cc — queued runtime commands to SHARC.
 - src/application/system.h and related system files — system parameters and configuration.
 - src/options.mk — target platform, firmware version, hardware variant and FreeRTOS options.
+
+## Обязательный порядок реализации
+
+- Перед любой реализацией прочитать [контракт управления](docs/control-architecture.md), найти существующие реализации аналогичных функций, изучить их вызовы, тесты и поведение на всех платах. Проследить ввод с панели, USB Serial через Console и MIDI до модели, экрана и DSP.
+- Сначала определить владельца состояния, зависимости и границы между слоями. Переиспользовать существующие дескрипторы, accessors, setters и очереди. Не добавлять обходных путей из UI, Console или ISR в SPI, дублирующих источников состояния, магических адресов и тесной связанности модулей.
+- Если кажется, что существующее решение можно улучшить, обязательно сначала спросить владельца проекта. Объяснить проблему, предложить вариант и перечислить последствия. Дождаться согласования до изменения принятого подхода.
+- При изменении управления обновлять контракт и проверки в этом репозитории. Изменения SPI согласовать с парной веткой SHARC и проверить одинаковость wire.h.
 
 ## Engineering rules
 - Preserve project conventions and avoid unrelated formatting or refactoring.

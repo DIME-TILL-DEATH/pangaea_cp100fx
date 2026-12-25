@@ -10,9 +10,11 @@
    - Maintain reproducible build options and programming procedures.
    - Validate the complete device startup and UI/control behavior with the integrated SHARC firmware.
 
-## Архитектура управления на обсуждении
+## Управление
 
-[Предложение](docs/control-architecture.md) включает общий ввод панели для трёх вариантов, единый путь записи из accessors через типизированный setParameter и разделение кадров, состояния сеанса и телеметрии. Первые проверки охватывают существующие MASTER и EXPRESSION. Новые адреса модулей согласовать с SHARC отдельно.
+- Реализован [контракт панели, USB Serial, MIDI и DSP](docs/control-architecture.md) для общего ввода и коротких команд MASTER. Хостовые проверки пройдены.
+- Проверить на стенде путь от энкодера и CDC до MASTER, отклик панели, уведомления при MIDI GateThresh и поведение под нагрузкой. Проверить пропуски в очередях UI и при переоткрытии USB.
+- Провести аудит адресов и единиц DSP. Предварительно SYS=0, MASTER=1, NAM=2 в резерве. Переносить каждый эффект с собственным enabled, диапазонами и парными тестами. Для первого u16 проверить одну транзакцию LE и обрыв кадра.
 
 ## Отдельные будущие задачи
 

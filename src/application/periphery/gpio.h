@@ -32,7 +32,6 @@ extern TControlPin pinEncButton;
 
 extern TExtiLine extiEncA;
 extern TExtiLine extiEncB;
-extern TExtiLine extiEncButton;
 
 extern TControlPin pinSdDetect;
 

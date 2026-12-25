@@ -66,6 +66,7 @@ typedef struct
 extern TRfDesc RfDesc;
 
 
+void rf_external_setter(uint32_t value);
 void rf_on_setter(uint32_t value);
 void rf_mix_setter(uint32_t value);
 void rf_filter_type_setter(uint32_t value);

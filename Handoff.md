@@ -40,7 +40,7 @@ STM32F405 управляет UI, хранением пресетов/настр�
 ## AK4621
 
 Для DEV_BOARD инициализация в `src/application/periphery/codec.cc`:
-- CODEC_Init удерживает PDN в нуле, TSharcTask вызывает DspControl::service и через неё CODEC_Service. При потере READY вне кадра запуск повторяется после восстановления уровня. Проверить на стенде с согласованным SHARC, см. [README](README.md).
+- CODEC_Init удерживает PDN в нуле, TSharcTask вызывает DspControl::Session::service и через неё CODEC_Service. При потере READY вне кадра запуск повторяется после восстановления уровня. Проверить на стенде с согласованным SHARC, см. [README](README.md).
 - управляет PDN через PB8 и CS через PB9;
 - использует SPI2 PB13/PC3 (AF5), 16-bit MSB-first transmit-only;
 - настраивает clock/interface register до снятия ADC/DAC reset;
@@ -53,7 +53,7 @@ STM32F405 управляет UI, хранением пресетов/настр�
 
 Не менять протокол, pin/clock ownership, READY handshake или framing отдельно от SHARC реализации. Разделять общую логику DEV_BOARD/MONO, физические выводы и старый протокол STEREO.
 
-Ветка feature/dsp-spi-control с парной SHARC feature/dsp-module-framework. Контракт в src/application/dsp_control/wire.h. MASTER и EXPRESSION управляются через имеющиеся вызовы UI, LOAD доступен в DspControl::diagnostics. Выбрана одна из шести точек индикации, реальными данными обеспечены IN и OUT. Длинные объекты остаются следующим этапом.
+Ветка feature/dsp-spi-control с парной SHARC feature/dsp-module-framework. Контракт в src/application/dsp_control/wire.h. MASTER и EXPRESSION управляются через имеющиеся вызовы UI, LOAD доступен в session.telemetry.load в TSharcTask::Code. Выбрана одна из шести точек индикации, реальными данными обеспечены IN и OUT. Длинные объекты остаются следующим этапом.
 
 Ключевые исходники:
 - `src/application/main.cc` — startup.
@@ -63,9 +63,11 @@ STM32F405 управляет UI, хранением пресетов/настр�
 - `src/application/periphery/serial.cc` — I2S3 setup.
 - `src/application/tasks/sharc_task.cc` — runtime command queue.
 
-## Аудит ввода и управления
+## Контракт ввода и управления
 
-[Разбор и предложение](docs/control-architecture.md) описывают текущее разделение между accessors, UI, задачей DSP и SPI. В коде пока сохранены назначенные ранее удержания DEV_BOARD и старый интерфейс setParameter. В парной сборке доходят только MASTER и EXPRESSION. Проверка `sh tests/dsp/test_image.sh` проверяет символы обоих NAM и прежнего STEREO на хосте по флагам options.mk. Реальные NAM LDR добавляет владелец.
+[Панель, USB Serial, MIDI и DSP](docs/control-architecture.md). DEV_BOARD использует Up, Down, Master и System по нажатию. Все платы используют TUserInputState и общие события. Опрос и фильтр в periphery/panel и input, TIOTask не разбирает GPIO или DMA. Проверить на стенде направление энкодера, одновременные нажатия и длительность FS.
+
+Общий setter в accessors/parameter_setter. В парной сборке TSharcTask принимает типизированные LEVEL и EXPRESSION, остальные legacy-команды возвращают Unsupported. Проверены на хосте разбор строк TTranslator, регистрация обработчиков Console, изменение через дескриптор, очередь и её переполнение, повторное подключение и парный обмен до SHARC. Реальные USB CDC, MIDI и планирование FreeRTOS требуют стенда. Для новых параметров согласовать карту и диапазоны с SHARC.
 
 ## Проект следующего этапа
 
