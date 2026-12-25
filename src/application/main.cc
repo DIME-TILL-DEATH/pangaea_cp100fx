@@ -55,7 +55,7 @@ int main(void)
 
 #ifdef __DEV_BOARD__
 	// SPI2 is shared with the AK4621 control interface; configure the bus
-	// as master without resetting or loading the SHARC DSP.
+	// initially for the codec without resetting or loading the DSP.
 	SHARC_SpiInit(TSharcSpiMode::SPI_MASTER);
 #else
 	SHARC_SpiInit(TSharcSpiMode::SPI_SLAVE);
@@ -99,7 +99,11 @@ int main(void)
 	MidiTask->Create("MidiSend", 10*configMINIMAL_STACK_SIZE, 1);
 
 SharcTask = new TSharcTask();
-	SharcTask->Create("SharcSendData", 5*configMINIMAL_STACK_SIZE, 0);
+#if DSP_SPI_CONTROL
+    SharcTask->Create("SharcSendData", 7*configMINIMAL_STACK_SIZE, 2);
+#else
+    SharcTask->Create("SharcSendData", 5*configMINIMAL_STACK_SIZE, 0);
+#endif
 
 	ConsoleTask = new TConsoleTask(256);
 	ConsoleTask->Create("CONS", 20*configMINIMAL_STACK_SIZE, 0);

@@ -56,13 +56,13 @@ private:
 		};
 	}TSharcCmd;
 
-	TQueue *queue;
+	TQueue *queue{nullptr};
 
 	TQueue::TQueueSendResult Command(TSharcCmd *cmd)
 	{
 		if(cortex_isr_num())
 		{
-			BaseType_t HigherPriorityTaskWoken;
+			BaseType_t HigherPriorityTaskWoken = pdFALSE;
 			TQueue::TQueueSendResult result;
 			result = queue->SendToBackFromISR(cmd, &HigherPriorityTaskWoken);
 			if(HigherPriorityTaskWoken)

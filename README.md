@@ -27,9 +27,9 @@ Select the hardware variant using `MODIFICATION` in `src/options.mk`:
 
 - `STEREO` — normal STM32-controlled SHARC boot and runtime SPI protocol.
 - `MONO` — normal STM32-controlled SHARC boot and runtime SPI protocol.
-- `DEV_BOARD` — hardware bring-up mode. SHARC firmware is loaded and started directly from CCES using the programmer; the SHARC build uses its own `CP100FX_STANDALONE_BRINGUP=1`. STM32 initializes its available peripherals and configures AK4621 through SPI2, but does not reset, boot, load data into, or send runtime SPI commands to SHARC.
+- `DEV_BOARD` — hardware bring-up mode. SHARC firmware is loaded and started directly from CCES using the programmer; the SHARC build uses its own `CP100FX_STANDALONE_BRINGUP=1`. STM32 initializes its available peripherals and configures AK4621 through SPI2, and leaves DSP boot and reset to CCES. Runtime control is opt-in.
 
-In DEV_BOARD, the SHARC task remains as a command-queue sink to keep existing application callers valid. PB14, the DEV_BOARD SHARC chip-select, is kept inactive while SPI2 is used for codec register writes.
+With the default DSP_SPI_CONTROL=0, the DEV_BOARD SHARC task remains as a command-queue sink to keep existing application callers valid. PB14, the DEV_BOARD SHARC chip-select, is kept inactive while SPI2 is used for codec register writes.
 
 ## Where to start
 - [Agent instructions](AGENTS.md) — mandatory workflow and cross-repository rules.
@@ -39,12 +39,16 @@ In DEV_BOARD, the SHARC task remains as a command-queue sink to keep existing ap
 - [Codec setup](src/application/periphery/codec.cc)
 - [Build configuration](src/options.mk)
 
+## Paired DEV_BOARD control
+
+Set `DSP_SPI_CONTROL=1` for both builds to enable the [bidirectional SPI bench](docs/dsp-control.md). After codec startup TSharcTask shares SPI2 with the DSP. PC15 goes high during the data phase while PB14 is asserted. Run `sh tests/dsp/run.sh` with both repositories side by side. Hardware validation is pending.
+
 ## DEV_BOARD audio startup
 
-Use the [paired SHARC branch](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/tree/feature/nam-production-memory-sdram) with DEV_BOARD standalone and jumper XP2-43 to XP2-30. Older DSP builds keep READY high and will leave the codec in reset.
+Use the [paired SHARC branch](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/tree/feature/dsp-module-framework) with DEV_BOARD standalone and jumper XP2-43 to XP2-30. Older DSP builds keep READY high and will leave the codec in reset.
 
 - PC15 is pulled high while the DSP is absent. PB8 holds AK4621 in reset. The UI can run while waiting for CCES.
-- SHARC holds DAI_P07 low after 64 completed DMA blocks. TSharcTask polls the level with a three-tick queue timeout at 1 kHz. A sampled high restarts the sequence. A debugger halt that leaves READY low does not signal a reload.
+- SHARC holds DAI_P07 low after 64 completed DMA blocks. TSharcTask polls the level with a three-tick queue timeout at 1 kHz. A high sampled outside a DSP exchange restarts the sequence. A debugger halt that leaves READY low does not signal a reload.
 - After at least 5 ms low, PB8 rises. After at least 100 ms the task writes 0xA264 then 0xA103 (0xA102 if muted). After another 15 ms it sends 0xA301. Tuner and USB mute requests are applied by the same task.
 - Check both power-up orders, STM32 reset and a fresh DXE load. Scope PC15, PB8, SDTO and SDTI, then check stereo audio with an input signal. Confirm no SPI2 codec writes while waiting.
 

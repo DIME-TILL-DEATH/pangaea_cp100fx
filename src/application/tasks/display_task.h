@@ -14,7 +14,12 @@ public:
 	TDisplayTask();
 
 	void SetIndicator(TIndicatorType indicatorType, dsp_indicator_source_t indicatorSource, uint8_t* indicatorParPtr = nullptr);
-	void VolIndRoutine(int32_t indLValue, int32_t indRValue);
+#if !DSP_SPI_CONTROL
+    void VolIndRoutine(int32_t indLValue, int32_t indRValue);
+#else
+    uint8_t meterTap() const { return m_meterTap; }
+    void showLevels(uint8_t tap, uint16_t left, uint16_t right);
+#endif
 
 	typedef struct
 	{
@@ -153,6 +158,9 @@ public:
 		TPos pos;
 		uint32_t leftData;
 		uint32_t rightData;
+#if DSP_SPI_CONTROL
+        uint8_t tap;
+#endif
 	}TIndParam;
 
 	typedef struct
@@ -229,7 +237,10 @@ public:
 		Command(&cmd);
 	};
 private:
-	TQueue *queue;
+	TQueue *queue{nullptr};
+#if DSP_SPI_CONTROL
+    volatile uint8_t m_meterTap{0xff};
+#endif
 
 	TIndicatorType m_indicatorType{VOL_INDICATOR_OFF};
 	uint8_t* m_indPar_ptr{nullptr};

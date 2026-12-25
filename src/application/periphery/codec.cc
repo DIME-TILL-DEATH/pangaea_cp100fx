@@ -86,7 +86,7 @@ void CODEC_Send(uint16_t data)
 // Only TSharcTask writes SPI2. Preserve tuner/USB requests across DSP reloads.
 static volatile bool muteRequested;
 
-void CODEC_Service(bool ready)
+bool CODEC_Service(bool ready)
 {
 	const TickType_t now = xTaskGetTickCount();
 	enum Phase { Waiting, Qualifying, Powering, Starting, Running };
@@ -99,7 +99,7 @@ void CODEC_Service(bool ready)
 		if(phase != Waiting)
 			GPIO_ResetBits(pinCodecPdn.port, pinCodecPdn.pin);
 		phase = Waiting;
-		return;
+		return false;
 	}
 
 	const TickType_t elapsed = now - since; // unsigned tick wrap is intentional
@@ -136,6 +136,7 @@ void CODEC_Service(bool ready)
 		}
 		break;
 	}
+	return phase == Running;
 }
 
 void CODEC_Mute() { muteRequested = true; }

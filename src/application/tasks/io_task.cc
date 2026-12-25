@@ -165,13 +165,16 @@ volatile uint8_t debounce_counter = 0;  // ДОБАВЛЕНО: Счетчик д
 void ISR_buttons_read()
 {
 	uint16_t key_reg = ~((HW_KeyInValue() & 0x7fff) ^ KEY_NO_PRESS_MASK);
-
+#ifndef __DEV_BOARD__
 	GPIO_ResetBits(GPIOC, GPIO_Pin_4);
+#endif
 	DMA_ClearITPendingBit(DMA1_Stream5, DMA_IT_TCIF5);
 	DMA_ClearITPendingBit(DMA1_Stream6, DMA_IT_TCIF6);
 	DMA_Cmd(DMA1_Stream6, DISABLE);
 	DMA1_Stream6->NDTR = 2;
+#ifndef __DEV_BOARD__
 	GPIO_SetBits(GPIOC, GPIO_Pin_4);
+#endif
 	DMA_Cmd(DMA1_Stream6, ENABLE);
 
 	IOTask->ledTask();

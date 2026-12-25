@@ -17,7 +17,7 @@ The SHARC firmware is maintained separately:
 ## Current development priority
 The current hardware bring-up workflow is selected by `MODIFICATION=DEV_BOARD` in `src/options.mk`. Do not add a separate STM32 standalone flag.
 
-In DEV_BOARD, SHARC firmware is loaded and started directly from CCES through the programmer. The SHARC firmware has its own `CP100FX_STANDALONE_BRINGUP=1` build option. STM32 initializes its available peripherals and configures AK4621 through SPI2, but must not reset or boot SHARC, stream preset/cabinet/IR/module data, or send runtime SPI commands to DSP.
+In DEV_BOARD, SHARC firmware is loaded and started directly from CCES through the programmer. The SHARC firmware has its own `CP100FX_STANDALONE_BRINGUP=1` build option. STM32 initializes its available peripherals and configures AK4621 through SPI2. It must not reset or boot SHARC. Default DSP_SPI_CONTROL=0 initializes PB14 inactive. Paired DSP_SPI_CONTROL=1 enables the [bench protocol](docs/dsp-control.md) in src/application/dsp_control after codec startup. PC15 doubles as data grant inside a frame.
 
 DEV_BOARD waits for the persistent active-low audio READY level on PC15 in TSharcTask before releasing AK4621 PDN. Do not use the production SPI edge handshake here.
 
@@ -29,7 +29,7 @@ Do not start new DSP effects or broad refactoring unless explicitly requested. P
 - src/application/main.cc — startup order and FreeRTOS task creation.
 - src/application/periphery/sharc.cc — SHARC reset/loader, ready handshake, SPI data/parameter transfers and board-specific READY/RESET/CS pins (DEV_BOARD: PC15/PC0/PB14; MONO/STEREO: PB9/PA0/PA1).
 - src/application/periphery/codec.cc — AK4621 power-up/register writes and board-specific PDN/CS pins (DEV_BOARD: PB8/PB9; MONO/STEREO: PA10/PC7).
-- src/application/periphery/gpio.cc — encoder and peripheral pins; DEV_BOARD uses encoder PC4/PC5/PC6, keeps PB14 inactive, and keeps PC7 (MCLKI) input/Hi-Z. SPI2 pins are PB13/PC2/PC3.
+- src/application/periphery/gpio.cc — encoder and peripheral pins; DEV_BOARD uses encoder PC4/PC5/PC6, initializes PB14 inactive, and keeps PC7 (MCLKI) input/Hi-Z. SPI2 pins are PB13/PC2/PC3.
 - src/application/tasks/sharc_task.cc — queued runtime commands to SHARC.
 - src/application/system.h and related system files — system parameters and configuration.
 - src/options.mk — target platform, firmware version, hardware variant and FreeRTOS options.

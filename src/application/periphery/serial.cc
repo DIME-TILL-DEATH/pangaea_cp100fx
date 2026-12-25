@@ -204,13 +204,17 @@ uint16_t HW_KeyInValue()
 
 void HW_ReadKeysEnable()
 {
+#ifndef __DEV_BOARD__
 	GPIO_ResetBits(GPIOC, GPIO_Pin_4);
+#endif
 	USART_Cmd(USART2, ENABLE);
 	DMA_Cmd(DMA1_Stream5, ENABLE);
 	DMA_ITConfig(DMA1_Stream5, DMA_IT_TC, ENABLE);
 
 	DMA1_Stream6->NDTR = 2;
+#ifndef __DEV_BOARD__
 	GPIO_SetBits(GPIOC, GPIO_Pin_4);
+#endif
 	DMA_Cmd(DMA1_Stream6, ENABLE);
 }
 
@@ -241,8 +245,9 @@ extern "C" void DMA1_Stream2_IRQHandler()	//I2S
 		DMA_ClearITPendingBit(DMA1_Stream2, DMA_IT_TCIF2);
 		dma_ht_fl = 1;
 	}
-
+#ifndef __DEV_BOARD__
 	GPIO_SetBits(GPIOC, GPIO_Pin_5); // LED4G(mono) - LED ST(stereo)
+#endif
 
 	uint32_t cr = ror16(adc_data[dma_ht_fl].left.sample);
 	uint32_t cl = ror16(adc_data[dma_ht_fl].right.sample);
@@ -251,7 +256,11 @@ extern "C" void DMA1_Stream2_IRQHandler()	//I2S
 	int32_t ccr = cr;
 	ccr = ccr >> 8;
 
-	DisplayTask->VolIndRoutine(ccl, ccr);
+#if !DSP_SPI_CONTROL
+    DisplayTask->VolIndRoutine(ccl, ccr);
+#else
+    (void)ccr;
+#endif
 	if(TunerTask->IsrRoutine(ccl)) return;
 
 	dac_data[dma_ht_fl].left.sample = ror16(cr);

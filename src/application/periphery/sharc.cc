@@ -42,7 +42,7 @@ void SHARC_SpiInit(TSharcSpiMode mode)
 	ready.GPIO_PuPd = GPIO_PuPd_UP;
 	GPIO_Init(pinAdspRdy.port, &ready);
 
-	// DEV_BOARD uses SPI2 only as the AK4621 3-wire control transmitter.
+	// DEV_BOARD starts in AK4621 mode. The paired DSP driver restores it after every frame.
 	// MOSI/SCK are PB13/PC3 (AF5); MISO is not used. APB1 is 42 MHz,
 	// so /16 keeps CCLK at 2.625 MHz, below AK4621's 5 MHz maximum.
 	SPI_InitStructure.SPI_Direction = (mode == TSharcSpiMode::SPI_MASTER)

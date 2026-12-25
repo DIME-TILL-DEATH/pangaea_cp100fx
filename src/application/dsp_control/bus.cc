@@ -1,0 +1,112 @@
+#if DSP_SPI_CONTROL
+#ifndef __DEV_BOARD__
+#error DSP control bench requires DEV_BOARD
+#endif
+#include "appdefs.h"
+#include "semphr.h"
+#include "bus.h"
+
+namespace DspBus {
+static SemaphoreHandle_t edge;
+static uint16_t codecConfig;
+static const TickType_t timeout = pdMS_TO_TICKS(4) + 1;
+
+static bool high()
+{
+    return GPIO_ReadInputDataBit(GPIOC, GPIO_Pin_15) != Bit_RESET;
+}
+
+bool init()
+{
+    edge = xSemaphoreCreateBinary();
+    if (!edge) return false;
+    SYSCFG_EXTILineConfig(EXTI_PortSourceGPIOC, EXTI_PinSource15);
+    EXTI_InitTypeDef line = {};
+    line.EXTI_Line = EXTI_Line15;
+    line.EXTI_Mode = EXTI_Mode_Interrupt;
+    line.EXTI_Trigger = EXTI_Trigger_Rising_Falling;
+    line.EXTI_LineCmd = ENABLE;
+    EXTI_ClearITPendingBit(EXTI_Line15);
+    EXTI_Init(&line);
+    NVIC_InitTypeDef irq = {};
+    irq.NVIC_IRQChannel = EXTI15_10_IRQn;
+    irq.NVIC_IRQChannelPreemptionPriority = configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY;
+    irq.NVIC_IRQChannelCmd = ENABLE;
+    NVIC_Init(&irq);
+    return true;
+}
+
+void readyIrq()
+{
+    if (EXTI_GetITStatus(EXTI_Line15) == RESET) return;
+    EXTI_ClearITPendingBit(EXTI_Line15);
+    BaseType_t wake = pdFALSE;
+    xSemaphoreGiveFromISR(edge, &wake);
+    portYIELD_FROM_ISR(wake);
+}
+
+bool waitSignal(bool level)
+{
+    const TickType_t start = xTaskGetTickCount();
+    while (high() != level) {
+        const TickType_t elapsed = xTaskGetTickCount() - start;
+        if (elapsed >= timeout) return false;
+        // A stale event may wake us, only the held pin level advances a phase.
+        xSemaphoreTake(edge, timeout - elapsed);
+    }
+    return true;
+}
+
+static bool waitSpi(uint16_t mask, uint16_t expected)
+{
+    const TickType_t start = xTaskGetTickCount();
+    for (;;) {
+        const uint16_t status = SPI2->SR;
+        if (status & (SPI_SR_OVR | SPI_SR_MODF)) return false;
+        if ((status & mask) == expected) return true;
+        if (xTaskGetTickCount() - start >= timeout) return false;
+    }
+}
+
+bool begin()
+{
+    if (high() || !waitSpi(SPI_SR_BSY, 0)) return false;
+    codecConfig = SPI2->CR1;
+    SPI2->CR1 = codecConfig & ~SPI_CR1_SPE;
+    // Mode 3, 8-bit, two lines, software NSS. APB1/16 = 2.625 MHz.
+    const uint16_t mode = SPI_CR1_MSTR | SPI_CR1_SSM | SPI_CR1_SSI |
+        SPI_CR1_CPOL | SPI_CR1_CPHA | SPI_BaudRatePrescaler_16;
+    SPI2->CR1 = mode;
+    (void)SPI2->DR;
+    (void)SPI2->SR;
+    SPI2->CR1 = mode | SPI_CR1_SPE;
+    GPIO_ResetBits(GPIOB, GPIO_Pin_14);
+    return true;
+}
+
+bool exchange(uint8_t tx, uint8_t& rx)
+{
+    if (!waitSpi(SPI_SR_TXE, SPI_SR_TXE)) return false;
+    SPI2->DR = tx;
+    if (!waitSpi(SPI_SR_RXNE, SPI_SR_RXNE)) return false;
+    rx = static_cast<uint8_t>(SPI2->DR);
+    return true;
+}
+
+bool release()
+{
+    const bool idle = waitSpi(SPI_SR_TXE | SPI_SR_BSY, SPI_SR_TXE);
+    GPIO_SetBits(GPIOB, GPIO_Pin_14);
+    return idle;
+}
+
+void end()
+{
+    SPI2->CR1 &= ~SPI_CR1_SPE;
+    (void)SPI2->DR;
+    (void)SPI2->SR;
+    SPI2->CR1 = codecConfig & ~SPI_CR1_SPE;
+    SPI2->CR1 = codecConfig;
+}
+}
+#endif

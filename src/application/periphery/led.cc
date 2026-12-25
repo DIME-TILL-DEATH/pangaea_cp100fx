@@ -17,7 +17,8 @@ void LED_SetState(TLedType ledType, TLedState ledState)
 
 		case LED_FX_RED:
 		{
-#ifdef __MONO_MOD__
+// DEV_BOARD also defines MONO, but PB14 is exclusively DSP CS.
+#if defined(__MONO_MOD__) && !defined(__DEV_BOARD__)
 			if(ledState == TLedState::ENABLED) GPIO_SetBits(GPIOB, GPIO_Pin_14);
 			else GPIO_ResetBits(GPIOB, GPIO_Pin_14);
 #endif

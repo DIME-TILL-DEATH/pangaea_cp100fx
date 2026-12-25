@@ -45,7 +45,7 @@ typedef union
 
 void CODEC_Init();
 #ifdef __DEV_BOARD__
-void CODEC_Service(bool ready);
+bool CODEC_Service(bool ready);
 #else
 void CODEC_Send(uint16_t data);
 #endif

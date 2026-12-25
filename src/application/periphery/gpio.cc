@@ -1,4 +1,7 @@
 #include "gpio.h"
+#if DSP_SPI_CONTROL
+#include "../dsp_control/bus.h"
+#endif
 
 #include "periphery.h"
 
@@ -51,18 +54,20 @@ void HW_GpioInit()
 
 	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_OUT;
 
+#ifndef __DEV_BOARD__ // PC4 and PC5 must stay encoder inputs on the bench.
 	GPIO_SetBits(GPIOC, GPIO_Pin_4);
 	GPIO_ResetBits(GPIOC, GPIO_Pin_5);
 	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_4|GPIO_Pin_5; // Key_reg_sc | LED4 green |
 	GPIO_Init(GPIOC, &GPIO_InitStructure);
 
+#endif
 	GPIO_ResetBits(GPIOB, GPIO_Pin_11);
 	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_11; // LED3 green
 	GPIO_Init(GPIOB, &GPIO_InitStructure);
 
 #ifdef __DEV_BOARD__
-	// PB14 is the SHARC SPI chip-select on DEV_BOARD. Keep it inactive;
-	// SPI2 is used only for AK4621 configuration in this build.
+	// PB14 is the SHARC SPI chip-select on DEV_BOARD. Start inactive.
+	// Only the paired DSP task may assert it after codec startup.
 	GPIO_SetBits(GPIOB, GPIO_Pin_14);
 	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_14;
 	GPIO_Init(GPIOB, &GPIO_InitStructure);
@@ -140,13 +145,14 @@ void HW_ExtiInit()
 	EXTI_InitStruct.EXTI_Line = extiSdDetect.line;
 	EXTI_Init(&EXTI_InitStruct);
 
-	NVIC_InitTypeDef NVIC_InitStructure;
+	NVIC_InitTypeDef NVIC_InitStructure = {};
+	NVIC_InitStructure.NVIC_IRQChannelCmd = ENABLE;
 
 #ifdef __DEV_BOARD__
 	NVIC_InitStructure.NVIC_IRQChannel = EXTI9_5_IRQn;
 	NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = NVIC_PRIORITY_ENCODER_READ;
 	NVIC_Init(&NVIC_InitStructure);
-#else __DEV_BOARD__
+#else
 	NVIC_InitStructure.NVIC_IRQChannel = EXTI15_10_IRQn;
 	NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = NVIC_PRIORITY_ENCODER_READ;
 	NVIC_Init(&NVIC_InitStructure);
@@ -251,6 +257,9 @@ extern "C" void EXTI9_5_IRQHandler()
 
 extern "C" void EXTI15_10_IRQHandler()
 {
+#if DSP_SPI_CONTROL
+    DspBus::readyIrq();
+#else
 	if(EXTI_GetITStatus(extiSdDetect.line))
 	{
 		EXTI_ClearITPendingBit(extiSdDetect.line);
@@ -259,5 +268,6 @@ extern "C" void EXTI15_10_IRQHandler()
 	}
 
 	ISR_encoder_read();
+#endif
 }
 

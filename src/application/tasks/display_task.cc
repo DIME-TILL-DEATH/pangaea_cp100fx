@@ -1,4 +1,7 @@
 #include "display_task.h"
+#if DSP_SPI_CONTROL
+#include "../dsp_control/wire.h"
+#endif
 
 #include "serial.h"
 #include "pot.h"
@@ -20,11 +23,41 @@ void TDisplayTask::SetIndicator(TIndicatorType indicatorType, dsp_indicator_sour
 	m_indicatorType = indicatorType;
 	m_indPar_ptr = indicatorParPtr;
 
-	SharcTask->setParameter(DSP_ADDRESS_IND_SRC, indicatorSource, 0);
+#if DSP_SPI_CONTROL
+    uint8_t tap = TAP_COUNT;
+    if (indicatorType != VOL_INDICATOR_OFF && indicatorType != LED_INDICATOR) {
+        switch (indicatorSource) {
+        case DSP_INDICATOR_IN: tap = TAP_INPUT; break;
+        case DSP_INDICATOR_OUT: tap = TAP_OUTPUT; break;
+        case DSP_INDICATOR_PREAMP: tap = TAP_PREAMP; break;
+        case DSP_INDICATOR_AMP: tap = TAP_AMP; break;
+        case DSP_INDICATOR_CAB1: tap = TAP_CAB1; break;
+        case DSP_INDICATOR_CAB2: tap = TAP_CAB2; break;
+        default: break;
+        }
+    }
+    m_meterTap = tap;
+#else
+    SharcTask->setParameter(DSP_ADDRESS_IND_SRC, indicatorSource, 0);
+#endif
 
 	m_indRefreshCounter = 500;
 }
 
+#if DSP_SPI_CONTROL
+void TDisplayTask::showLevels(uint8_t tap, uint16_t left, uint16_t right)
+{
+    if (!queue || tap != m_meterTap) return;
+    TDisplayCmd cmd = {};
+    cmd.cmd = dcVolInd;
+    cmd.IndParam.tap = tap;
+    cmd.IndParam.leftData = uint32_t(left) << 7;
+    cmd.IndParam.rightData = uint32_t(right) << 7;
+    queue->SendToBack(&cmd, 0); // Never hold the SPI owner behind display work.
+}
+#endif
+
+#if !DSP_SPI_CONTROL
 void TDisplayTask::VolIndRoutine(int32_t indLValue, int32_t indRValue)
 {
 	uint32_t absInLVal = abs(indLValue);
@@ -61,6 +94,8 @@ void TDisplayTask::VolIndRoutine(int32_t indLValue, int32_t indRValue)
 	m_indLPeakValue = 0;
 	m_indRPeakValue = 0;
 }
+
+#endif
 
 void TDisplayTask::Code()
 {
@@ -127,6 +162,12 @@ void TDisplayTask::Code()
             break;
 
 			case dcVolInd:
+#if DSP_SPI_CONTROL
+                if (cmd.IndParam.tap != m_meterTap) break;
+                if (m_indicatorType == VOL_INDICATOR_IN || m_indicatorType == VOL_INDICATOR_OUT)
+                    Arsys_line(3, 3, (uint8_t*)(m_indicatorType == VOL_INDICATOR_IN ?
+                        "Input" : "Output"), Font::fnsNormal);
+#endif
 				TPos pos;
 				if(m_indicatorType == VOL_INDICATOR_VOLUME  || m_indicatorType == VOL_INDICATOR_STEREO_IN) pos = {64, 64};
 				else pos = {58, 50};
