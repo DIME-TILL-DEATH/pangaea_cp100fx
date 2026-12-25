@@ -44,7 +44,11 @@ typedef union
 } da_data_t;
 
 void CODEC_Init();
+#ifdef __DEV_BOARD__
+void CODEC_Service(bool ready);
+#else
 void CODEC_Send(uint16_t data);
+#endif
 void CODEC_Mute();
 void CODEC_Unmute();
 

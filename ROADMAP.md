@@ -9,7 +9,9 @@ The DEV_BOARD PN_EB_V1A STM32 firmware initializes AK4621 over SPI2 while SHARC 
 1. **DEV_BOARD codec/peripheral baseline — complete**
    - DEV_BOARD pin mapping is aligned with PN_EB_V1A schematic.
    - STM32 SPI2 configures AK4621; STM32 I2S3 remains slave.
-   - STM32 does not reset, boot, handshake with, or send runtime commands to standalone SHARC.
+   - STM32 does not reset, boot, or send runtime commands to standalone SHARC.
+
+   - Resetting STM32 after SHARC startup restored audio. Verify PC15 level-based startup in both orders and after reloading the DSP.
 
 2. **Runtime control integration**
    - Reintroduce STM32-controlled SHARC boot and runtime control as a coordinated cross-repository change.

@@ -1,4 +1,7 @@
 #include "sharc_task.h"
+#ifdef __DEV_BOARD__
+#include "codec.h"
+#endif
 
 #include "preset.h"
 #include "system.h"
@@ -22,7 +25,10 @@ void TSharcTask::Code()
 	// enqueue updates, but do not send any runtime SPI traffic to standalone SHARC.
 	TSharcCmd cmd;
 	while(1)
-		queue->Receive(&cmd, portMAX_DELAY);
+	{
+		CODEC_Service(SHARC_AudioReady());
+		queue->Receive(&cmd, pdMS_TO_TICKS(2) + 1);
+	}
 #else
 //	extern EventGroupHandle_t startEventGroup;
 //	xEventGroupSync(startEventGroup, EVENT_BIT_CCTASK_STARTED, EVENT_ALL_TASK_STARTED, portMAX_DELAY);

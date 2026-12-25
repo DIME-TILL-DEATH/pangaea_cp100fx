@@ -43,7 +43,9 @@ void TUITask::Code()
 	xEventGroupSync(startEventGroup, EVENT_BIT_UITASK_STARTED, EVENT_ALL_TASK_STARTED, portMAX_DELAY);
 
 	Preset::Change(currentPresetNumber);
+#ifndef __DEV_BOARD__
 	CODEC_Send(0xa301);
+#endif
 
 	mainMenu->show();
 

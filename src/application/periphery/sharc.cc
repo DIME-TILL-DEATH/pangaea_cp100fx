@@ -33,6 +33,15 @@ void SHARC_SpiInit(TSharcSpiMode mode)
 	SPI_StructInit(&SPI_InitStructure);
 	SPI_I2S_DeInit (SPI2);
 #ifdef __DEV_BOARD__
+	// DAI_P07 is high or undriven until standalone audio DMA is running.
+	RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOC, ENABLE);
+	GPIO_InitTypeDef ready;
+	GPIO_StructInit(&ready);
+	ready.GPIO_Pin = pinAdspRdy.pin;
+	ready.GPIO_Mode = GPIO_Mode_IN;
+	ready.GPIO_PuPd = GPIO_PuPd_UP;
+	GPIO_Init(pinAdspRdy.port, &ready);
+
 	// DEV_BOARD uses SPI2 only as the AK4621 3-wire control transmitter.
 	// MOSI/SCK are PB13/PC3 (AF5); MISO is not used. APB1 is 42 MHz,
 	// so /16 keeps CCLK at 2.625 MHz, below AK4621's 5 MHz maximum.
@@ -141,6 +150,13 @@ void SHARC_StartupLoad()
 	for(uint32_t i = 0; i<binarySize; i++)
 		SHARC_SendData(binaryStart[i]);
 }
+
+#ifdef __DEV_BOARD__
+bool SHARC_AudioReady()
+{
+	return GPIO_ReadInputDataBit(pinAdspRdy.port, pinAdspRdy.pin) == Bit_RESET;
+}
+#endif
 
 void SHARC_WaitForReady()
 {

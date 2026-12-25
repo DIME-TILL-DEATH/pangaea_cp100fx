@@ -17,7 +17,9 @@ The SHARC firmware is maintained separately:
 ## Current development priority
 The current hardware bring-up workflow is selected by `MODIFICATION=DEV_BOARD` in `src/options.mk`. Do not add a separate STM32 standalone flag.
 
-In DEV_BOARD, SHARC firmware is loaded and started directly from CCES through the programmer. The SHARC firmware has its own `CP100FX_STANDALONE_BRINGUP=1` build option. STM32 initializes its available peripherals and configures AK4621 through SPI2, but must not reset or boot SHARC, wait for its READY handshake, stream preset/cabinet/IR/module data, or send runtime SPI commands to DSP.
+In DEV_BOARD, SHARC firmware is loaded and started directly from CCES through the programmer. The SHARC firmware has its own `CP100FX_STANDALONE_BRINGUP=1` build option. STM32 initializes its available peripherals and configures AK4621 through SPI2, but must not reset or boot SHARC, stream preset/cabinet/IR/module data, or send runtime SPI commands to DSP.
+
+DEV_BOARD waits for the persistent active-low audio READY level on PC15 in TSharcTask before releasing AK4621 PDN. Do not use the production SPI edge handshake here.
 
 STEREO and MONO retain the normal STM32-controlled SHARC boot and SPI protocol. Keep these paths unchanged unless explicitly requested.
 
