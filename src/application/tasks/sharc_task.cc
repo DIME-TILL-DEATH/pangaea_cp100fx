@@ -1,11 +1,8 @@
 #include "sharc_task.h"
-#if DSP_SPI_CONTROL
+#ifdef __DEV_BOARD__
 #include "../dsp_control/bus.h"
 #include "../dsp_control/service.h"
 #include "display_task.h"
-#endif
-#ifdef __DEV_BOARD__
-#include "codec.h"
 #endif
 
 #include "preset.h"
@@ -25,27 +22,17 @@ void TSharcTask::Code()
 	if(!queue->IsCreated()) Suspend();
 
 
-#if DSP_SPI_CONTROL
+#ifdef __DEV_BOARD__
     const bool busReady = DspBus::init();
     TSharcCmd wake;
     while (true) {
-        const bool running = CODEC_Service(SHARC_AudioReady());
         DspMaster::Levels levels;
-        if (busReady && DspControl::service(running, xTaskGetTickCount(),
+        if (DspControl::service(busReady && DspBus::audioReady(), xTaskGetTickCount(),
                 DisplayTask->meterTap(), levels))
             DisplayTask->showLevels(levels.tap, levels.left, levels.right);
         // Mailboxes hold the latest values even if the wake queue fills.
         queue->Receive(&wake, pdMS_TO_TICKS(2) + 1);
     }
-#elif defined(__DEV_BOARD__)
-	// Keep the command queue alive so existing UI/control code can safely
-	// enqueue updates, but do not send any runtime SPI traffic to standalone SHARC.
-	TSharcCmd cmd;
-	while(1)
-	{
-		CODEC_Service(SHARC_AudioReady());
-		queue->Receive(&cmd, pdMS_TO_TICKS(2) + 1);
-	}
 #else
 //	extern EventGroupHandle_t startEventGroup;
 //	xEventGroupSync(startEventGroup, EVENT_BIT_CCTASK_STARTED, EVENT_ALL_TASK_STARTED, portMAX_DELAY);
@@ -98,7 +85,7 @@ void TSharcTask::Code()
 
 void TSharcTask::setParameter(dsp_module_address_t moduleAddress, uint8_t parameterAddress_data, uint8_t data)
 {
-#if DSP_SPI_CONTROL
+#ifdef __DEV_BOARD__
     if (moduleAddress == DSP_ADDRESS_MASTER)
         DspControl::requestMaster(parameterAddress_data);
     else if (moduleAddress == DSP_ADDRESS_MASTER_VOLUME_CONTROL)

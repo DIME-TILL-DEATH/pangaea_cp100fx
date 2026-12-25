@@ -9,15 +9,15 @@ The DEV_BOARD PN_EB_V1A STM32 firmware initializes AK4621 over SPI2 while SHARC 
 1. **DEV_BOARD codec/peripheral baseline — complete**
    - DEV_BOARD pin mapping is aligned with PN_EB_V1A schematic.
    - STM32 SPI2 configures AK4621; STM32 I2S3 remains slave.
-   - STM32 does not reset, boot, or send runtime commands to standalone SHARC.
+   - DEV_BOARD keeps reset and image loading under CCES control. Runtime SPI is enabled by default.
 
    - Resetting STM32 after SHARC startup restored audio. Verify PC15 level-based startup in both orders and after reloading the DSP.
 
 2. **Runtime control integration**
-   - [Двунаправленный транспорт](docs/dsp-control.md) реализован за DSP_SPI_CONTROL=1. Хостовые тесты прошли. На стенде проверить READY, CS, первое слово MISO, кодек, повторный запуск и задержку управления под нагрузкой.
+   - [Единый запуск](docs/dsp-control.md) реализован. Парные тесты прошли для обоих порядков запуска и повторного старта DSP. Проверить на стенде PC15, первое слово MISO, PB8, восстановление громкости и отсутствие ложных CS. При старте пресеты пропускаются.
    - Вход и выход передаются по SPI. Подключать PREAMP, AMP, CAB1 и CAB2 по мере появления соответствующих модулей. Добавить пакетные параметры с enabled и блочную передачу IR и модели.
    - В поставляемой прошивке STM32 загружает парный образ SHARC. Использовать единый runtime без совместимости с legacy.
-   - Preserve current DEV_BOARD standalone behavior unless its role is explicitly changed.
+   - Проверить BOOT_CFG DEV_BOARD, подготовить новый парный LDR, смену владельца SPI2 и холодный старт без CCES.
    - Keep READY/handshake, SPI framing and parameter packet definitions synchronized.
 
 3. **Production variants**

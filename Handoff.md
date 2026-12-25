@@ -28,8 +28,8 @@ STM32F405 управляет UI, хранением пресетов/настр�
 ### DEV_BOARD
 
 - SHARC загружается и запускается непосредственно из CCES через программатор.
-- STM32 инициализирует доступные периферийные блоки и AK4621, но не загружает/сбрасывает SHARC, ждёт устойчивый низкий уровень READY на PC15 для запуска кодека и при DSP_SPI_CONTROL=0 не отправляет runtime SPI-команды DSP.
-- При DSP_SPI_CONTROL=1 на обеих сторонах после инициализации кодека TSharcTask переключает SPI2 для коротких двунаправленных кадров. [Инструкция по сборке, диагностике и проверке](docs/dsp-control.md). Хостовые тесты прошли. Целевая сборка и измерения с обменом ещё не выполнены.
+- [Единый запуск](docs/dsp-control.md) встроен в DEV_BOARD. Сначала PDN=0, затем ожидание READY, INFO и запись со сверкой MASTER.PARAMS. После запуска кодека читаются LOAD, FAULTS и выбранный индикатор. После перезагрузки DSP параметры восстанавливаются. PC0 зарезервирован, ADC педали отключён.
+- Загрузки пресетов при старте нет. UI использует локальные значения по умолчанию. Для автоматического запуска после снятия питания ещё нужен источник нового LDR. Совместные тесты на хосте прошли в обоих порядках старта. Целевая сборка и измерения не выполнены.
 - На реальном DEV_BOARD владелец подтвердил слышимый звук на выходе наушников при работе standalone SHARC и STM32 firmware DEV_BOARD.
 
 ### MONO / STEREO
@@ -40,7 +40,7 @@ STM32F405 управляет UI, хранением пресетов/настр�
 ## AK4621
 
 Для DEV_BOARD инициализация в `src/application/periphery/codec.cc`:
-- CODEC_Init удерживает PDN в нуле, затем TSharcTask вызывает CODEC_Service. При потере READY вне кадра запуск повторяется после восстановления уровня. Проверить на стенде с согласованным SHARC, см. [README](README.md).
+- CODEC_Init удерживает PDN в нуле, TSharcTask вызывает DspControl::service и через неё CODEC_Service. При потере READY вне кадра запуск повторяется после восстановления уровня. Проверить на стенде с согласованным SHARC, см. [README](README.md).
 - управляет PDN через PB8 и CS через PB9;
 - использует SPI2 PB13/PC3 (AF5), 16-bit MSB-first transmit-only;
 - настраивает clock/interface register до снятия ADC/DAC reset;
@@ -51,7 +51,7 @@ STM32F405 управляет UI, хранением пресетов/настр�
 
 ## Связь с SHARC
 
-Не менять протокол, pin/clock ownership, READY handshake или framing отдельно от SHARC реализации. Для DEV_BOARD standalone flow и штатный MONO/STEREO flow имеют разные роли STM32; сохранять compile-time separation.
+Не менять протокол, pin/clock ownership, READY handshake или framing отдельно от SHARC реализации. Для DEV_BOARD и штатных MONO/STEREO имеют разные роли STM32; сохранять compile-time separation.
 
 Ветка feature/dsp-spi-control с парной SHARC feature/dsp-module-framework. Контракт в src/application/dsp_control/wire.h. MASTER и EXPRESSION управляются через имеющиеся вызовы UI, LOAD доступен в DspControl::diagnostics. Выбрана одна из шести точек индикации, реальными данными обеспечены IN и OUT. Длинные объекты остаются следующим этапом.
 

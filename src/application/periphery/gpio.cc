@@ -1,5 +1,5 @@
 #include "gpio.h"
-#if DSP_SPI_CONTROL
+#ifdef __DEV_BOARD__
 #include "../dsp_control/bus.h"
 #endif
 
@@ -161,6 +161,7 @@ void HW_ExtiInit()
 
 void HW_AdcPinInit()
 {
+#ifndef __DEV_BOARD__ // PC0 belongs to RESET_DSP on this board.
 	GPIO_InitTypeDef GPIO_InitStructure;
 	GPIO_InitStructure.GPIO_Speed = GPIO_High_Speed;
 	GPIO_InitStructure.GPIO_OType = GPIO_OType_PP;
@@ -190,6 +191,7 @@ void HW_AdcPinInit()
 		GPIO_InitStructure.GPIO_Pin = GPIO_Pin_1;
 		GPIO_Init(GPIOC, &GPIO_InitStructure);
 	}
+#endif
 }
 
 void HW_PinUsbInit()
@@ -257,7 +259,7 @@ extern "C" void EXTI9_5_IRQHandler()
 
 extern "C" void EXTI15_10_IRQHandler()
 {
-#if DSP_SPI_CONTROL
+#ifdef __DEV_BOARD__
     DspBus::readyIrq();
 #else
 	if(EXTI_GetITStatus(extiSdDetect.line))

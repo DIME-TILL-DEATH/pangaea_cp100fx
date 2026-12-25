@@ -40,6 +40,10 @@ void ADC_LoadCal(void)
 
 void ADC_SetState(uint8_t state)
 {
+#ifdef __DEV_BOARD__
+    // PC0 is RESET_DSP. Never drive or sample it as the expression pedal.
+    (void)state;
+#else
 	if(state)
 	{
 		ADC_LoadCal();
@@ -83,6 +87,7 @@ void ADC_SetState(uint8_t state)
 		ADC_Cmd(ADC1, DISABLE);
 		RCC_APB2PeriphClockCmd(RCC_APB2Periph_ADC1, DISABLE);
 	}
+#endif
 }
 
 volatile uint16_t adc_bu;

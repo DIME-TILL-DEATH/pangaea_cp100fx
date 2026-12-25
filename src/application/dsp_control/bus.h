@@ -6,6 +6,8 @@
 namespace DspBus {
 bool init();
 void readyIrq();
+// Poll only between frames. Detect reloads even across a task scheduling gap.
+bool audioReady();
 bool begin();
 bool exchange(uint8_t tx, uint8_t& rx);
 bool waitSignal(bool high);

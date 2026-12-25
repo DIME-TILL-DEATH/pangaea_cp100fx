@@ -256,7 +256,7 @@ extern "C" void DMA1_Stream2_IRQHandler()	//I2S
 	int32_t ccr = cr;
 	ccr = ccr >> 8;
 
-#if !DSP_SPI_CONTROL
+#ifndef __DEV_BOARD__
     DisplayTask->VolIndRoutine(ccl, ccr);
 #else
     (void)ccr;

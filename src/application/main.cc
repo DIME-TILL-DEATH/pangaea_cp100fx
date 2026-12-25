@@ -28,6 +28,9 @@
 #include "sdtest_task.h"
 #include "midi_task.h"
 #include "sharc_task.h"
+#ifdef __DEV_BOARD__
+#include "master_setters.h"
+#endif
 
 
 EventGroupHandle_t startEventGroup;
@@ -35,6 +38,9 @@ EventGroupHandle_t startEventGroup;
 int main(void)
 {
 	sysclock = GetCpuClock();
+#ifdef __DEV_BOARD__
+    CODEC_Init(); // Assert PDN before storage, display and shared SPI setup.
+#endif
 
 	LCD_Init();
 	display_start(0);
@@ -43,6 +49,12 @@ int main(void)
 	HW_Delay(0xfffff);
 
 	EEPROM_Start();
+#ifdef __DEV_BOARD__
+    master_volume_init();
+    // Initialize CCM before any menu or task reads it. No preset file I/O.
+    kgp_sdk_libc::memset(&currentPreset, 0, sizeof currentPreset);
+    Preset::SetDefaultValues(&currentPreset);
+#endif
 
 	HW_GpioInit();
 	HW_ExtiInit();
@@ -61,9 +73,8 @@ int main(void)
 	SHARC_SpiInit(TSharcSpiMode::SPI_SLAVE);
 	SHARC_StartupLoad();
 	SHARC_SpiInit(TSharcSpiMode::SPI_MASTER);
-#endif
-
 	CODEC_Init();
+#endif
 
 	display_start(1);
 #ifndef __DEV_BOARD__
@@ -98,8 +109,8 @@ int main(void)
 	MidiTask = new TMidiTask();
 	MidiTask->Create("MidiSend", 10*configMINIMAL_STACK_SIZE, 1);
 
-SharcTask = new TSharcTask();
-#if DSP_SPI_CONTROL
+	SharcTask = new TSharcTask();
+#ifdef __DEV_BOARD__
     SharcTask->Create("SharcSendData", 7*configMINIMAL_STACK_SIZE, 2);
 #else
     SharcTask->Create("SharcSendData", 5*configMINIMAL_STACK_SIZE, 0);

@@ -15,11 +15,9 @@ The SHARC firmware is maintained separately:
 - Do not silently change one side of a shared protocol. Document both ends and keep implementations compatible.
 
 ## Current development priority
-The current hardware bring-up workflow is selected by `MODIFICATION=DEV_BOARD` in `src/options.mk`. Do not add a separate STM32 standalone flag.
+Use MODIFICATION=DEV_BOARD. The [paired SPI protocol](docs/dsp-control.md) is always active in this variant. SHARC starts from CCES. Leave RESET_DSP (PC0) alone, including expression GPIO and ADC. Keep PB14 exclusive to DSP CS. Do not start preset loading.
 
-In DEV_BOARD, SHARC firmware is loaded and started directly from CCES through the programmer. The SHARC firmware has its own `CP100FX_STANDALONE_BRINGUP=1` build option. STM32 initializes its available peripherals and configures AK4621 through SPI2. It must not reset or boot SHARC. Default DSP_SPI_CONTROL=0 initializes PB14 inactive. Paired DSP_SPI_CONTROL=1 enables the [bench protocol](docs/dsp-control.md) in src/application/dsp_control after codec startup. PC15 doubles as data grant inside a frame.
-
-DEV_BOARD waits for the persistent active-low audio READY level on PC15 in TSharcTask before releasing AK4621 PDN. Do not use the production SPI edge handshake here.
+PC15 low outside a transfer indicates DSP availability. Verify INFO and write/read MASTER before releasing PB8. During a frame PC15 high grants the body. Preserve automatic recovery on DSP reload.
 
 STEREO and MONO retain the normal STM32-controlled SHARC boot and SPI protocol. Keep these paths unchanged unless explicitly requested.
 

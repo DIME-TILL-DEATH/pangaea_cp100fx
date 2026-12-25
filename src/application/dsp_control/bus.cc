@@ -1,7 +1,4 @@
-#if DSP_SPI_CONTROL
-#ifndef __DEV_BOARD__
-#error DSP control bench requires DEV_BOARD
-#endif
+#ifdef __DEV_BOARD__
 #include "appdefs.h"
 #include "semphr.h"
 #include "bus.h"
@@ -9,6 +6,9 @@
 namespace DspBus {
 static SemaphoreHandle_t edge;
 static uint16_t codecConfig;
+static volatile bool inFrame;
+static volatile uint32_t idleRises;
+static uint32_t observedRises;
 static const TickType_t timeout = pdMS_TO_TICKS(4) + 1;
 
 static bool high()
@@ -40,9 +40,23 @@ void readyIrq()
 {
     if (EXTI_GetITStatus(EXTI_Line15) == RESET) return;
     EXTI_ClearITPendingBit(EXTI_Line15);
+    // A grant can stay high after CS rises. Only count events outside
+    // the entire transfer, including its return-to-idle handshake.
+    if (!inFrame && high()) ++idleRises;
     BaseType_t wake = pdFALSE;
     xSemaphoreGiveFromISR(edge, &wake);
     portYIELD_FROM_ISR(wake);
+}
+
+bool audioReady()
+{
+    const uint32_t rises = idleRises;
+    const bool ready = !high() && rises == observedRises;
+    observedRises = rises;
+    // Leave SPI2 disabled while the DSP is absent or restarting.
+    if (!ready) SPI2->CR1 &= ~SPI_CR1_SPE;
+    else if (!(SPI2->CR1 & SPI_CR1_SPE)) SPI2->CR1 |= SPI_CR1_SPE;
+    return ready;
 }
 
 bool waitSignal(bool level)
@@ -70,7 +84,7 @@ static bool waitSpi(uint16_t mask, uint16_t expected)
 
 bool begin()
 {
-    if (high() || !waitSpi(SPI_SR_BSY, 0)) return false;
+    if (high() || idleRises != observedRises || !waitSpi(SPI_SR_BSY, 0)) return false;
     codecConfig = SPI2->CR1;
     SPI2->CR1 = codecConfig & ~SPI_CR1_SPE;
     // Mode 3, 8-bit, two lines, software NSS. APB1/16 = 2.625 MHz.
@@ -80,6 +94,7 @@ bool begin()
     (void)SPI2->DR;
     (void)SPI2->SR;
     SPI2->CR1 = mode | SPI_CR1_SPE;
+    inFrame = true;
     GPIO_ResetBits(GPIOB, GPIO_Pin_14);
     return true;
 }
@@ -106,7 +121,8 @@ void end()
     (void)SPI2->DR;
     (void)SPI2->SR;
     SPI2->CR1 = codecConfig & ~SPI_CR1_SPE;
-    SPI2->CR1 = codecConfig;
+    if (!high()) SPI2->CR1 = codecConfig;
+    inFrame = false;
 }
 }
 #endif

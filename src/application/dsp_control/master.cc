@@ -1,4 +1,4 @@
-#if DSP_SPI_CONTROL
+#ifdef __DEV_BOARD__
 #include "master.h"
 #include "bus.h"
 

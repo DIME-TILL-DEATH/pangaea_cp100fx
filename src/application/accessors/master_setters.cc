@@ -1,4 +1,7 @@
 #include "master_setters.h"
+#ifdef __DEV_BOARD__
+#include "../dsp_control/service.h"
+#endif
 
 #include "console_helpers.h"
 #include "eq_setters.h"
@@ -65,8 +68,22 @@ void attenuator_source_setter(uint32_t value)
 #endif
 
 //=======================================Master volume=============================================================
+#ifdef __DEV_BOARD__
+// The knob must start at the actual DSP gain. Preserve the stored setting
+// through unrelated system saves until the user explicitly changes MASTER.
+static uint8_t activeMaster;
+void master_volume_init()
+{
+    activeMaster = DspControl::start(sys_para[System::MASTER_VOLUME]);
+}
+#endif
+
 static TParamDescriptor masterVolParamDesc = {
+#ifdef __DEV_BOARD__
+    .ptr = &activeMaster,
+#else
 	.ptr = &sys_para[System::MASTER_VOLUME],
+#endif
 	.handlerStr = "vl_ms",
 	.dspAddress = DSP_ADDRESS_MASTER,
 	.dspPosition = PARAM_EQUAL_POS,
@@ -92,6 +109,9 @@ void master_volume_setter(uint32_t value)
 {
 	uint8_t* value_ptr = (uint8_t*)masterVolParamDesc.ptr;
 	*value_ptr = value;
+#ifdef __DEV_BOARD__
+    sys_para[System::MASTER_VOLUME] = *value_ptr;
+#endif
 	SharcTask->setParameter(DSP_ADDRESS_MASTER, *value_ptr, 0);
 	console_printf("%s\r%02x\n", masterVolParamDesc.handlerStr, *value_ptr);
 

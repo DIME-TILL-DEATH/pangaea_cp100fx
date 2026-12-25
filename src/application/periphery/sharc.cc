@@ -33,7 +33,7 @@ void SHARC_SpiInit(TSharcSpiMode mode)
 	SPI_StructInit(&SPI_InitStructure);
 	SPI_I2S_DeInit (SPI2);
 #ifdef __DEV_BOARD__
-	// DAI_P07 is high or undriven until standalone audio DMA is running.
+	// DAI_P07 is high or undriven until audio DMA is running.
 	RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOC, ENABLE);
 	GPIO_InitTypeDef ready;
 	GPIO_StructInit(&ready);
@@ -74,9 +74,10 @@ void SHARC_SpiInit(TSharcSpiMode mode)
 	SPI_InitStructure.SPI_CRCPolynomial = 7;
 
 	SPI_Init(SPI2, &SPI_InitStructure);
+#ifndef __DEV_BOARD__
 	SPI_Cmd(SPI2, ENABLE);
-
 	HW_Delay(0xffffff); // 0x1ffffff start, 0x3ffffff end
+#endif
 }
 
 void SHARC_StartupLoad()
@@ -150,13 +151,6 @@ void SHARC_StartupLoad()
 	for(uint32_t i = 0; i<binarySize; i++)
 		SHARC_SendData(binaryStart[i]);
 }
-
-#ifdef __DEV_BOARD__
-bool SHARC_AudioReady()
-{
-	return GPIO_ReadInputDataBit(pinAdspRdy.port, pinAdspRdy.pin) == Bit_RESET;
-}
-#endif
 
 void SHARC_WaitForReady()
 {

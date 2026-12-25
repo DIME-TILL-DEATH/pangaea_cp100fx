@@ -27,9 +27,6 @@ enum dsp_indicator_source_t
 
 void SHARC_SpiInit(TSharcSpiMode mode);
 void SHARC_StartupLoad();
-#ifdef __DEV_BOARD__
-bool SHARC_AudioReady();
-#endif
 void SHARC_WaitForReady();
 void SHARC_SendData(uint16_t data);
 void SHARC_LoadAllData();

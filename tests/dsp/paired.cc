@@ -5,6 +5,8 @@
 #include "master.h"
 #include "service.h"
 #include "bus.h"
+#include "codec.h"
+#include <vector>
 extern "C" {
 #include "control/transport.h"
 #include "board/spi_port.h"
@@ -13,12 +15,25 @@ extern "C" {
 #include "audio/meters.h"
 }
 
-static unsigned ticks, count, position, starts, ends;
+TickType_t ticks;
+static unsigned count, position, starts, ends;
 static volatile unsigned *dma;
 static bool tx, selected, rising, grant, overflow, busy, ready = true;
 static int failAt = -1;
 static bool suppressReturn, suppressGrant;
 static cp100fx_audio_perf_t perf;
+GPIO_TypeDef port;
+static bool pdn, codecCs;
+static std::vector<uint16_t> writes;
+static std::vector<uint16_t> headers;
+void GPIO_SetBits(GPIO_TypeDef*, uint16_t pin) { (pin == GPIO_Pin_8 ? pdn : codecCs) = true; }
+void GPIO_ResetBits(GPIO_TypeDef*, uint16_t pin) { (pin == GPIO_Pin_8 ? pdn : codecCs) = false; }
+void HW_Delay(uint64_t) {}
+void SPI_I2S_SendData(int, uint16_t word)
+{
+    assert(pdn && !codecCs && !selected && !grant);
+    writes.push_back(word);
+}
 
 extern "C" int cp100fx_audio_perf_snapshot(cp100fx_audio_perf_t *out)
 {
@@ -68,6 +83,7 @@ bool exchange(uint8_t send, uint8_t& receive)
 }
 bool waitSignal(bool high)
 {
+    if (high && position == 2 && !tx) headers.push_back((dma[0] << 8) | dma[1]);
     control_poll();
     return grant == high && !(high ? suppressGrant : suppressReturn);
 }
@@ -92,7 +108,7 @@ static void release()
     DspBus::end();
 }
 
-int main()
+int main(int argc, char **)
 {
     cp100fx_audio_init();
     cp100fx_set_master_volume(32);
@@ -171,25 +187,92 @@ int main()
         assert(readLevels(tap, levels) && !levels.flags && !levels.left && !levels.right);
 
     using namespace DspControl;
-    unsigned now = 0xfffffff0u;
-    assert(!service(false,now,TAP_INPUT,levels));
-    for(int i=0;i<4;i++) assert(!service(true,now++,TAP_INPUT,levels));
-    assert(diagnostics.online && diagnostics.budget==262144 && diagnostics.peak==230444);
-    assert(service(true,now++,TAP_INPUT,levels));
-    requestMaster(3); requestMaster(7); requestExpression(43);
-    assert(!service(true,now++,TAP_INPUT,levels));
-    assert(readVolume(a,b) && a==7 && b==43);
-    assert(!service(true,now+60,TAP_INPUT,levels)); // same window, no redraw
-    assert(service(true,now+61,TAP_OUTPUT,levels));
+    CODEC_Init();
+    cp100fx_audio_init();
+    control_start();
+    headers.clear();
+    const bool dspFirst = argc > 1;
+    assert(start(dspFirst ? 17 : 127) == (dspFirst ? 17 : 32));
+    auto step = [&](bool pinReady, uint8_t tap) {
+        const bool update = service(pinReady, ticks, tap, levels);
+        ++ticks;
+        return update;
+    };
+    auto run = [&](bool pinReady, unsigned n) {
+        unsigned updates = 0;
+        while (n--) updates += step(pinReady, TAP_INPUT);
+        return updates;
+    };
+    // MCU first. Neither a missing DSP nor a glitch may release PDN.
+    if (!dspFirst) {
+        run(false,5000);
+        run(true,4);
+        run(false,1);
+    }
+    assert(!pdn && writes.empty() && headers.empty());
+    ticks = UINT32_MAX-12;
+    run(true,10);
+    assert((headers == std::vector<uint16_t>{0x8000,0x017f,0x817f}));
+    assert(!pdn && writes.empty() && cp100fx_get_master_volume()==(dspFirst ? 17u : 32u));
+    assert(run(true,160)==1);
+    assert((writes == std::vector<uint16_t>{0xa264,0xa103,0xa301}));
+    assert(headers[3]==0x8011 && headers[4]==0x8012 && headers[5]==0x8021);
+    assert(diagnostics.online && diagnostics.sessions==1 && diagnostics.budget==262144);
+    assert(diagnostics.peak==230444 && diagnostics.faults[7]==perf.mode1_failures);
+    requestMaster(3); requestMaster(77); requestExpression(43);
+    assert(!step(true, TAP_INPUT));
+    assert(readVolume(a,b) && a==77 && b==43);
+    assert(!step(true, TAP_INPUT)); // same window, no redraw
+    assert(step(true,TAP_OUTPUT));
+    // Reload only the DSP. No MCU initialization or user input follows.
+    run(false,1);
+    assert(!pdn && !diagnostics.online);
+    cp100fx_audio_init();
+    control_start();
+    headers.clear();
+    run(false,50);
+    assert(!pdn && headers.empty() && cp100fx_get_master_volume()==0);
+    run(true,170);
+    assert(pdn && diagnostics.online && diagnostics.sessions==2);
+    assert(cp100fx_get_master_volume()==77 && cp100fx_get_expression_volume()==43);
+    assert(writes.size()==6 && headers[0]==0x8000 && headers[1]==0x017f && headers[2]==0x817f);
+    // Reset during codec startup. A new gain must be verified before release.
+    run(false,1);
+    run(true,70);
+    assert(pdn && writes.size()==6);
+    run(false,1);
+    assert(!pdn);
+    run(true,9);
     requestMaster(9);
+    run(true,5);
+    assert(!pdn && cp100fx_get_master_volume()==9);
+    run(true,170);
+    assert(diagnostics.sessions==3 && writes.size()==9);
+    // Lost grant despite a low idle pin. Recover even when no edge was sampled.
+    requestMaster(12);
     failAt=1;
-    service(true,now,TAP_INPUT,levels);
-    assert(!diagnostics.online && diagnostics.errors==1);
+    step(true, TAP_INPUT);
+    assert(!pdn && !diagnostics.online && diagnostics.errors==1);
     unsigned before=starts;
-    service(true,now+49,TAP_INPUT,levels);
+    run(true,49);
     assert(starts==before);
-    for(int i=0;i<5;i++) service(true,now+50+i,TAP_INPUT,levels);
-    assert(diagnostics.online && cp100fx_get_master_volume()==9);
+    run(true,185);
+    assert(diagnostics.online && cp100fx_get_master_volume()==12);
+    // Low READY with no valid INFO or a mismatched write must keep PDN low.
+    run(false,1);
+    suppressGrant=true;
+    run(true,150);
+    assert(!pdn && !diagnostics.online);
+    suppressGrant=false;
+    run(false,1);
+    run(true,8);
+    cp100fx_set_master_volume(99);
+    step(true, TAP_INPUT);
+    assert(!pdn && !diagnostics.online);
+    CODEC_Mute();
+    run(true,205);
+    assert(pdn && diagnostics.online && writes[writes.size()-2]==0xa102);
     assert(starts==ends);
-    std::printf("Paired transport PASS (%u selections)\n",starts);
+    std::printf("Paired transport and codec restart PASS (%s first, %u selections)\n",
+        dspFirst ? "DSP" : "MCU", starts);
 }

@@ -35,7 +35,12 @@ int main()
     pc15 = false;
     assert(DspBus::waitSignal(false));
     DspBus::end();
-    assert(regs.CR1==codec);
+    assert(regs.CR1==codec && DspBus::audioReady()); // grant was in-frame
+    pc15 = pending = true;
+    DspBus::readyIrq();
+    pc15 = false; // task missed the entire high pulse
+    assert(!DspBus::audioReady() && !(regs.CR1 & SPI_CR1_SPE));
+    assert(DspBus::audioReady() && regs.CR1==codec);
     // No DSP grant, stuck RXNE, overrun and busy before select.
     for (unsigned status : {3u,2u,66u,130u}) {
         regs.SR=status;
