@@ -14,13 +14,14 @@ The DEV_BOARD PN_EB_V1A STM32 firmware initializes AK4621 over SPI2 while SHARC 
    - Resetting STM32 after SHARC startup restored audio. Verify PC15 level-based startup in both orders and after reloading the DSP.
 
 2. **Runtime control integration**
-   - Reintroduce STM32-controlled SHARC boot and runtime control as a coordinated cross-repository change.
+   - [Проект управления](docs/dsp-control.md) подготовлен. Проверить на стенде PC15, CS, кодек и задержку управления при загрузке. Передать уровни по SPI, отделить Tap Tempo от I²S.
+   - В поставляемой прошивке STM32 загружает парный образ SHARC. Использовать единый runtime без совместимости с legacy.
    - Preserve current DEV_BOARD standalone behavior unless its role is explicitly changed.
    - Keep READY/handshake, SPI framing and parameter packet definitions synchronized.
 
 3. **Production variants**
    - Verify MONO/STEREO GPIO, codec and SHARC pin mappings against the correct hardware schematics.
-   - Preserve existing production boot/data transfer semantics while validating hardware-specific configuration.
+   - Verify the paired boot sequence and new runtime on each supported board.
 
 4. **Release readiness**
    - Maintain reproducible build options and programming procedures.

@@ -61,6 +61,10 @@ STM32F405 управляет UI, хранением пресетов/настр�
 - `src/application/periphery/serial.cc` — I2S3 setup.
 - `src/application/tasks/sharc_task.cc` — runtime command queue.
 
+## Проект следующего этапа
+
+[План STM32](docs/dsp-control.md) на `feature/dsp-spi-control`, парная ветка SHARC `feature/dsp-module-framework`. Единая поставка, один runtime, управление и уровни по SPI. Короткие команды без CRC, CRC для блочной загрузки. Бинарная раскладка NAM открыта. Текущий режим DEV_BOARD сохранён. Перед изменением I²S проверить зависимости тюнера и Tap Tempo.
+
 ## Инженерные правила
 
 - Не смешивать DEV_BOARD и MONO/STEREO mappings.
