@@ -27,7 +27,7 @@ STM32F405 управляет UI, хранением пресетов/настр�
 
 ### DEV_BOARD и MONO
 
-[Загрузка и кнопки](docs/dsp-control.md) в `feature/dsp-spi-control`, SHARC `feature/dsp-module-framework`. Владелец добавляет соответствующий плате `src/application/Pangaea_CP100FX_NAM.ldr`. При старте STM32 единожды загружает его, дожидается READY, проверяет INFO и пишет MASTER.PARAMS 127/127 без чтения. Пресеты не загружаются. При замене DXE через CCES восстанавливаются последние уровни и mute. Для MONO READY=PB9, RESET=PA0, CS=PA1, PDN=PA10, CS кодека=PC7.
+[Загрузка и кнопки](docs/dsp-control.md) в `feature/dsp-spi-control`, SHARC `feature/dsp-module-framework`. Владелец добавляет в `src/application/` образ `Pangaea_CP100FX_NAM_DEV.ldr` для DEV_BOARD и `Pangaea_CP100FX_NAM_MONO.ldr` для MONO. При старте STM32 единожды загружает его, дожидается READY, проверяет INFO и пишет MASTER.PARAMS 127/127 без чтения. Пресеты не загружаются. При замене DXE через CCES восстанавливаются последние уровни и mute. Для MONO READY=PB9, RESET=PA0, CS=PA1, PDN=PA10, CS кодека=PC7.
 
 На DEV_BOARD SB2…SB5 читаются напрямую с PA0…PA3, PC6 опрашивается независимо от вращения, F_SEL перенесён на PA4. При ошибке монтирования автосоздание ФС отключено для этой платы. Сверить установленную микросхему с AT45DB641 на схеме. MONO сохраняет ввод через USART2/DMA.
 
@@ -62,6 +62,10 @@ STM32F405 управляет UI, хранением пресетов/настр�
 - `src/application/periphery/gpio.cc` — GPIO/AF mapping.
 - `src/application/periphery/serial.cc` — I2S3 setup.
 - `src/application/tasks/sharc_task.cc` — runtime command queue.
+
+## Аудит ввода и управления
+
+[Разбор и предложение](docs/control-architecture.md) описывают текущее разделение между accessors, UI, задачей DSP и SPI. В коде пока сохранены назначенные ранее удержания DEV_BOARD и старый интерфейс setParameter. В парной сборке доходят только MASTER и EXPRESSION. Проверка `sh tests/dsp/test_image.sh` проверяет символы обоих NAM и прежнего STEREO на хосте по флагам options.mk. Реальные NAM LDR добавляет владелец.
 
 ## Проект следующего этапа
 

@@ -12,6 +12,7 @@
 #include "bitmaps.h"
 
 #include "dsp_pins.h"
+#include "dsp_image.h"
 #ifdef __MONO_MOD__
 #include "dsp_boot.h"
 
@@ -92,10 +93,7 @@ void SHARC_SpiInit(TSharcSpiMode mode)
 void SHARC_StartupLoad()
 {
 #ifdef __MONO_MOD__
-    extern uint8_t _binary_Pangaea_CP100FX_NAM_ldr_start[];
-    extern uint8_t _binary_Pangaea_CP100FX_NAM_ldr_end[];
-    DspBoot::load(_binary_Pangaea_CP100FX_NAM_ldr_start,
-                  _binary_Pangaea_CP100FX_NAM_ldr_end);
+    DspBoot::load(DspBoot::selectedImage.begin, DspBoot::selectedImage.end);
 #else
 	RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOA|RCC_AHB1Periph_GPIOB|RCC_AHB1Periph_GPIOC, ENABLE);
 	RCC_APB2PeriphClockCmd(RCC_APB2Periph_SYSCFG, ENABLE);
@@ -135,12 +133,8 @@ void SHARC_StartupLoad()
 	for(size_t i = 0; i<3; i++)
 		SHARC_SendData(0);
 
-	extern uint8_t _binary_Pangaea_CP100FX_stereo_ldr_start;
-	extern uint8_t _binary_Pangaea_CP100FX_stereo_ldr_end;
-	uint8_t *binaryStart = &_binary_Pangaea_CP100FX_stereo_ldr_start;
-	size_t binarySize = (size_t)(&_binary_Pangaea_CP100FX_stereo_ldr_end - binaryStart);
-	for(size_t i = 0; i < binarySize; i++)
-		SHARC_SendData(binaryStart[i]);
+    for (const uint8_t *byte = DspBoot::selectedImage.begin; byte != DspBoot::selectedImage.end; ++byte)
+        SHARC_SendData(*byte);
 #endif
 }
 

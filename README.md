@@ -26,10 +26,11 @@ The DSP audio processing runs on the ADSP-21489. It is not implemented in this r
 Select the hardware variant using `MODIFICATION` in `src/options.mk`:
 
 - `STEREO` — normal STM32-controlled SHARC boot and runtime SPI protocol.
-- `MONO` and `DEV_BOARD` use the [paired control protocol](docs/dsp-control.md) without automatically loading presets. The MCU embeds `src/application/Pangaea_CP100FX_NAM.ldr` for both. Supply a binary SPI Master LDR built for the selected board. There is no fallback to either old mono image.
+- `MONO` and `DEV_BOARD` use the [paired control protocol](docs/dsp-control.md) without automatically loading presets. Place `Pangaea_CP100FX_NAM_MONO.ldr` for MONO and `Pangaea_CP100FX_NAM_DEV.ldr` for DEV_BOARD in `src/application/`. Supply a binary SPI Master LDR built for the selected board. There is no fallback to either old mono image.
 
 ## Where to start
 - [Agent instructions](AGENTS.md) — mandatory workflow and cross-repository rules.
+- [Input and DSP control review](docs/control-architecture.md) — proposed architecture and migration.
 - [Current handoff](Handoff.md) — current DEV_BOARD workflow, status and test limitations.
 - [STM32 startup](src/application/main.cc)
 - [SHARC interface and loader](src/application/periphery/sharc.cc)
@@ -38,7 +39,7 @@ Select the hardware variant using `MODIFICATION` in `src/options.mk`:
 
 ## DEV_BOARD and MONO startup
 
-Build with `make -C src MODIFICATION=DEV_BOARD` or `make -C src MODIFICATION=MONO` and the sibling SDK_embedded. Use the [matching DSP](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/tree/feature/dsp-module-framework) configured for DEV_BOARD or MONO_MODEL, respectively. Replace the image and clean the build when switching boards. On DEV_BOARD connect XP2-43 to XP2-30.
+Build with `make -C src MODIFICATION=DEV_BOARD` or `make -C src MODIFICATION=MONO` and the sibling SDK_embedded. Use the [matching DSP](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/tree/feature/dsp-module-framework) configured for DEV_BOARD or MONO_MODEL, respectively. Both images can coexist. Clean the build when switching boards. On DEV_BOARD connect XP2-43 to XP2-30.
 
 The MCU sends the LDR once, waits for READY, reads DSP1 and writes MASTER/EXPRESSION 127/127 before starting the codec. A compatible DXE can subsequently replace the DSP program through CCES without resetting STM32. See [controls, startup and scope checks](docs/dsp-control.md).
 

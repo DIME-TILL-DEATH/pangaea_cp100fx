@@ -4,13 +4,15 @@
 
 ## Подготовка образа
 
-Владелец добавляет бинарный образ ADSP-21489 для **SPI Master Boot** в `src/application/Pangaea_CP100FX_NAM.ldr`. Выбором управляет MODIFICATION, настройка кабинета на него не влияет. Имя общее, содержимое зависит от платы. Пересобрать начисто при замене образа. Нужен соседний SDK_embedded. В MAP проверить границы `_binary_Pangaea_CP100FX_NAM_ldr_start` и `_end`, размер и отсутствие ненужных старых образов в загружаемых секциях.
+Владелец добавляет бинарные образы ADSP-21489 для **SPI Master Boot** в `src/application/`. Оба файла могут храниться одновременно. [Выбор образа](../src/application/periphery/dsp_image.h) зависит только от MODIFICATION. DEV_BOARD также определяет `__MONO_MOD__`, поэтому проверяется первым.
 
-| MODIFICATION | Вариант SHARC | CLKIN и BICK | RESET / READY / CS | PDN / CS кодека |
-|---|---|---|---|---|
-| DEV_BOARD | DEV_BOARD | 25 МГц, DAI_P06 | PC0 / PC15 / PB14 | PB8 / PB9 |
-| MONO | MONO_MODEL | 24,576 МГц, DAI_P05 | PA0 / PB9 / PA1 | PA10 / PC7 |
-| STEREO | Pangaea_CP100FX_stereo.ldr | прежний образ | PA0 / PB9 / PA1 | PA10 / PC7 |
+| MODIFICATION | Файл LDR | SHARC | CLKIN и BICK | RESET / READY / CS | PDN / CS кодека |
+|---|---|---|---|---|---|
+| DEV_BOARD | `Pangaea_CP100FX_NAM_DEV.ldr` | DEV_BOARD | 25 МГц, DAI_P06 | PC0 / PC15 / PB14 | PB8 / PB9 |
+| MONO | `Pangaea_CP100FX_NAM_MONO.ldr` | MONO_MODEL | 24,576 МГц, DAI_P05 | PA0 / PB9 / PA1 | PA10 / PC7 |
+| STEREO | `Pangaea_CP100FX_stereo.ldr` | прежний образ | штатные | PA0 / PB9 / PA1 | PA10 / PC7 |
+
+При смене платы выполнить чистую сборку с соседним SDK_embedded. `sh tests/dsp/test_image.sh` сверяет ожидаемые символы начала и конца для трёх конфигураций на хосте без LDR. В итоговой MAP проверить длину выбранного образа и отсутствие других образов в загружаемых секциях.
 
 Для DEV_BOARD соединить XP2-43 и XP2-30 (MCLK). На листе 1 PN_EB_V1A через RN15/RN16 и на листе 1 PN_FX_V2B_Mod01 через RN14D SPI2 выходит на DPI_P01 MOSI (PC3), P02 MISO (PC2), P03 SCK (PB13), P05 CS. READY выведен с DAI_P07. [Сторона SHARC](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/feature/dsp-module-framework/docs/sharc-dsp.md).
 
@@ -25,6 +27,8 @@
 Остановить SHARC в CCES (Halt Processor), загрузить совместимый DXE для той же платы, выполнить Run/Resume. STM32 не повторяет RESET и LDR. При высоком READY вне кадра или ошибке связи STM32 сбрасывает кодек и повторяет подключение с последними запрошенными уровнями и mute. После ошибки пауза до повтора 50 мс. Простой halt при низком READY обнаруживается при следующем обмене. Программный опрос не гарантирует отсутствия щелчков при потере тактов. Для звука DXE должен поддерживать READY и SPI v1. Физический сброс SHARC без загрузки DXE снова требует источника LDR.
 
 ## Кнопки DEV_BOARD
+
+Ниже приведено текущее поведение. [Аудит и предложение по унификации](control-architecture.md) отдельно описывают назначение контактов и действия UI.
 
 Лист 1 PN_EB_V1A показывает четыре контакта на землю с подтяжкой 10 кОм. [Опрос](../src/application/periphery/dev_keys.h) с шагом 5 мс, подавление дребезга 20 мс на каждом входе. У кнопок с двумя функциями короткое событие возникает при отпускании. При удержании от 600 мс выдаётся только длинное событие.
 

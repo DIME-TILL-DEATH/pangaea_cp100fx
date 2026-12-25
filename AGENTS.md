@@ -15,7 +15,7 @@ The SHARC firmware is maintained separately:
 - Do not silently change one side of a shared protocol. Document both ends and keep implementations compatible.
 
 ## Current development priority
-DEV_BOARD and MONO share the [paired SPI protocol](docs/dsp-control.md). Load the board-specific Pangaea_CP100FX_NAM.ldr once per MCU startup. Hold the codec in reset until READY, INFO and the MASTER.PARAMS write. Both levels start at 127. No automatic MASTER reads or preset startup. On CCES reload reconnect with the last requested levels without driving reset or sending another LDR.
+DEV_BOARD and MONO share the [paired SPI protocol](docs/dsp-control.md). Load Pangaea_CP100FX_NAM_DEV.ldr on DEV_BOARD or Pangaea_CP100FX_NAM_MONO.ldr on MONO once per MCU startup. Hold the codec in reset until READY, INFO and the MASTER.PARAMS write. Both levels start at 127. No automatic MASTER reads or preset startup. On CCES reload reconnect with the last requested levels without driving reset or sending another LDR.
 
 Keep board wiring separate. DEV_BOARD reserves PC0 for RESET_DSP, PB14 for DSP CS, PA0..3 for active-low panel buttons and PA4 for DataFlash. STEREO retains its legacy LDR and runtime.
 
