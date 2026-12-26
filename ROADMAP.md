@@ -11,6 +11,11 @@
    - Maintain reproducible build options and programming procedures.
    - Validate the complete device startup and UI/control behavior with the integrated SHARC firmware.
 
+## Оригинальные профили NAM
+
+- [Автономный парсер](docs/nam-json.md) реализован. Проверить реальные файлы и расход памяти на STM32. Определить место перестановки весов перед подключением к проекту.
+- Для ручного выбора профиля ориентир порядка секунды допустим. Для смены пресетов планируется заранее готовить коэффициенты в ОЗУ SHARC и переключать их без разбора JSON. Подтвердить объём доступной памяти и время переключения на стенде.
+
 ## Управление
 
 - Реализован [контракт панели, USB Serial, MIDI и DSP](docs/control-architecture.md) для общего ввода и коротких команд MASTER. Хостовые проверки пройдены.

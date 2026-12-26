@@ -6,6 +6,10 @@
 **Связанный SHARC репозиторий:** [cp100fx-SHARC](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC)  
 **Основная интеграционная ветка:** `dev`
 
+## Автономный парсер оригинальных .nam
+
+[Парсер C++11](docs/nam-json.md) в src/application/json проверен на хосте через sh tests/json/run.sh, в том числе с ASan и UBSan. Эталонные синтетические Full и Lite из WaveNet и SlimmableContainer совпали побайтно по float32. Подключения к прошивке нет. Проверка реальных профилей, strtod и ресурсов STM32 впереди. Порядок коэффициентов оставлен исходным.
+
 ## Выбор NAM на приборе
 
 На DEV_BOARD и MONO Down из главного меню открывает [NAM вместо Modules](docs/nam-browser.md). Вращение выбирает имя в /NAM, нажатие загружает A2-Full N2P1. Master работает через прежние accessors. Загрузка идёт из TFileSystemTask через TSharcTask, повторного выбора после сброса SHARC автоматически нет. На STEREO изменений в меню нет.
