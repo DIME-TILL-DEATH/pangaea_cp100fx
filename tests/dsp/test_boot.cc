@@ -1,6 +1,7 @@
 #include "dsp_pins.h"
 #include <vector>
 #include <cstdio>
+#include <string>
 
 GPIO_TypeDef ports[3];
 static std::vector<uint8_t> bytes;
@@ -43,8 +44,14 @@ int main()
         bytes.clear();
         resets = 0;
         nss = false;
-        DspBoot::load(image, image + sizeof image);
+        unsigned queued = 99;
+        const char* error = DspBoot::load(image, image + sizeof image, &queued);
         assert(!enabled && resets == 1);
+        assert(queued == (limit <= 4 ? 0u : (limit < 9 ? limit - 4 : 5u)));
+        assert((error == nullptr) == (limit == 10));
+        if (limit < 4) assert(std::string(error) == "LDR prefix timeout");
+        else if (limit < 9) assert(std::string(error) == "LDR data timeout");
+        else if (limit == 9) assert(std::string(error) == "LDR final timeout");
         assert(bytes.size() == (limit < 9 ? limit : 9));
         for (unsigned i = 0; i < bytes.size(); ++i)
             assert(bytes[i] == (i < 4 ? 0 : image[i - 4]));

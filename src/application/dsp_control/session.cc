@@ -1,6 +1,9 @@
 #ifdef __MONO_MOD__
 #include "session.h"
 #include "codec.h"
+#if defined(__DEV_BOARD__) && defined(DSP_BOOT_DEBUG)
+#include "frame.h"
+#endif
 
 namespace DspControl {
 constexpr uint32_t retryMs = 50, qualifyMs = 6;
@@ -12,8 +15,37 @@ void Session::disconnect()
     phase = Phase::Offline;
 }
 
+#ifdef __DEV_BOARD__
+const char* Session::startupTimeout() const
+{
+    switch (phase) {
+    case Phase::Qualify: return "DSP INFO timeout";
+    case Phase::Apply: return "MASTER timeout";
+    case Phase::Codec: return "CODEC start timeout";
+    case Phase::Ready: return "DSP LOAD timeout";
+    default: return "DSP READY timeout";
+    }
+}
+#endif
+
 bool Session::failed(uint32_t now)
 {
+#ifdef __DEV_BOARD__
+    if (!startupFailure) {
+        switch (phase) {
+        case Phase::Qualify:
+#if defined(DSP_BOOT_DEBUG)
+            startupFailure = DspFrame::lastError() ? "DSP INFO error" : "DSP BAD INFO";
+#else
+            startupFailure = "DSP INFO error";
+#endif
+            break;
+        case Phase::Apply: startupFailure = "MASTER error"; break;
+        case Phase::Ready: startupFailure = online ? "DSP link error" : "DSP LOAD error"; break;
+        default: startupFailure = "DSP link error"; break;
+        }
+    }
+#endif
     disconnect();
     ++errors;
     phase = Phase::Backoff;
@@ -36,6 +68,11 @@ void Session::write(const Parameter& command, uint32_t now)
 bool Session::service(bool ready, uint32_t now, uint8_t tap, Levels& levels)
 {
     if (!ready) {
+#ifdef __DEV_BOARD__
+        if (!startupFailure && (phase == Phase::Apply || phase == Phase::Codec ||
+                                phase == Phase::Ready))
+            startupFailure = "DSP READY lost";
+#endif
         disconnect();
         return false;
     }

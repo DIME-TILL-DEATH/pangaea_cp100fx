@@ -90,6 +90,13 @@ void SHARC_SpiInit(TSharcSpiMode mode)
 #endif
 }
 
+#ifdef __DEV_BOARD__
+const char* SHARC_StartupLoad(unsigned* queued, unsigned* size)
+{
+    if (size) *size = DspBoot::selectedImage.end - DspBoot::selectedImage.begin;
+    return DspBoot::load(DspBoot::selectedImage.begin, DspBoot::selectedImage.end, queued);
+}
+#else
 void SHARC_StartupLoad()
 {
 #ifdef __MONO_MOD__
@@ -137,6 +144,7 @@ void SHARC_StartupLoad()
         SHARC_SendData(*byte);
 #endif
 }
+#endif
 
 void SHARC_WaitForReady()
 {

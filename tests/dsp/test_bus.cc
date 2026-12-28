@@ -1,5 +1,7 @@
 #include "appdefs.h"
 #include "bus.h"
+#include "frame.h"
+#include <cstring>
 #include "telemetry.h"
 #include "led.h"
 #include <initializer_list>
@@ -46,6 +48,11 @@ int main()
     for (unsigned status : {3u,2u,66u,130u}) {
         regs.SR=status;
         assert(!DspControl::probe());
+#if defined(__DEV_BOARD__) && defined(DSP_BOOT_DEBUG)
+        const char* expected = status == 3u ? "READY HIGH timeout" :
+            status == 2u ? "SPI header error" : "SPI begin error";
+        assert(std::strcmp(DspFrame::lastError(), expected) == 0);
+#endif
         assert(regs.CR1==codec && !selected);
     }
     puts("SPI2 mode, timeout and CS recovery PASS");

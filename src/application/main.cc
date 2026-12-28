@@ -67,7 +67,16 @@ int main(void)
 	HW_TimersInit();
 
 	SHARC_SpiInit(TSharcSpiMode::SPI_SLAVE);
+#ifdef __DEV_BOARD__
+#ifdef DSP_BOOT_DEBUG
+    unsigned ldrQueued, ldrSize;
+    const char* ldrError = SHARC_StartupLoad(&ldrQueued, &ldrSize);
+#else
+    const char* ldrError = SHARC_StartupLoad();
+#endif
+#else
 	SHARC_StartupLoad();
+#endif
 	SHARC_SpiInit(TSharcSpiMode::SPI_MASTER);
 #ifndef __MONO_MOD__
 	CODEC_Init();
@@ -107,6 +116,13 @@ int main(void)
 	MidiTask->Create("MidiSend", 10*configMINIMAL_STACK_SIZE, 1);
 
 	SharcTask = new TSharcTask();
+#ifdef __DEV_BOARD__
+    SharcTask->setBootResult(ldrError);
+#ifdef DSP_BOOT_DEBUG
+    SharcTask->ldrQueued = ldrQueued;
+    SharcTask->ldrSize = ldrSize;
+#endif
+#endif
 #ifdef __MONO_MOD__
     SharcTask->Create("SharcSendData", 7*configMINIMAL_STACK_SIZE, 0);
 #else

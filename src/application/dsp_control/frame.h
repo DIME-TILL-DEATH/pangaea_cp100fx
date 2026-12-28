@@ -3,6 +3,10 @@
 #include <stdint.h>
 
 namespace DspFrame {
+#if defined(__DEV_BOARD__) && defined(DSP_BOOT_DEBUG)
+// Diagnostic for the last frame; only the SPI owner reads or writes it.
+const char* lastError();
+#endif
 // Only the owner task may call these functions. A failed read leaves data intact.
 bool read(WireModule module, uint8_t parameter, uint8_t *data, unsigned size);
 bool write(WireModule module, uint8_t parameter, const uint8_t *data, unsigned size);

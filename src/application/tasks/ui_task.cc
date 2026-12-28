@@ -17,6 +17,9 @@
 
 #include "mainmenu.h"
 #include "usbmenu.h"
+#ifdef __DEV_BOARD__
+#include "sharc_task.h"
+#endif
 
 TUITask *UITask = nullptr;
 
@@ -48,6 +51,44 @@ void TUITask::Code()
 	CODEC_Send(0xa301);
 #endif
 
+#ifdef __DEV_BOARD__
+#ifdef DSP_BOOT_DEBUG
+    DisplayTask->Clear();
+    DisplayTask->StringOut(0, 0, Font::fntSystem, Font::fnsNormal,
+                           SharcTask->ldrError() ? "LDR: ERROR" : "LDR: OK");
+    DisplayTask->StringOut(0, 1, Font::fntSystem, Font::fnsNormal, "DSP: STARTING");
+#endif
+    // A second wait on the existing group, not another all-task barrier.
+    // The fallback also covers a stalled SHARC task (e.g. codec SPI wait).
+    const auto bits = xEventGroupWaitBits(startEventGroup, EVENT_BIT_DSP_STARTUP_DONE,
+                                        pdFALSE, pdTRUE, pdMS_TO_TICKS(2000));
+    const bool finished = (bits & EVENT_BIT_DSP_STARTUP_DONE) != 0;
+    const char* error = finished ? SharcTask->startupError() : "DSP start timeout";
+    if (error) {
+        DisplayTask->Clear();
+        DisplayTask->StringOut(0, 0, Font::fntSystem, Font::fnsNormal, "DSP START ERROR");
+        DisplayTask->StringOut(0, 1, Font::fntSystem, Font::fnsNormal, error);
+#ifdef DSP_BOOT_DEBUG
+        const char* detail = finished ? SharcTask->startupDetail() : nullptr;
+        DisplayTask->StringOut(0, 2, Font::fntSystem, Font::fnsNormal,
+                               detail ? detail : (SharcTask->ldrError() ? "LDR: ERROR" : "LDR: OK"));
+        // Eight hex digits per count: LDR bytes queued / image size.
+        char line[] = "00000000/00000000";
+        const char hex[] = "0123456789ABCDEF";
+        for (unsigned i = 0; i < 8; ++i) {
+            line[7-i] = hex[(SharcTask->ldrQueued >> (4*i)) & 15u];
+            line[16-i] = hex[(SharcTask->ldrSize >> (4*i)) & 15u];
+        }
+        DisplayTask->StringOut(0, 3, Font::fntSystem, Font::fnsNormal, line);
+#else
+        DisplayTask->StringOut(0, 3, Font::fntSystem, Font::fnsNormal, "Restart device");
+#endif
+        // Keep the first error visible until MCU restart. Consume existing
+        // UI commands without dispatching them; do not start UI timers.
+        TUICmd ignored;
+        for (;;) cmdQueue->Receive(&ignored, portMAX_DELAY);
+    }
+#endif
 	mainMenu->show();
 
 	// enable blink timer

@@ -7,6 +7,8 @@ PLATFORM=PANGEA_MINI
 FIRMWARE_VER=2.01.08
 
 MODIFICATION=DEV_BOARD
+# Detailed boot diagnostics on DEV_BOARD only; 0 retains the fatal error screen.
+DSP_BOOT_DEBUG ?= 1
 
 ifeq ($(MODIFICATION), MONO)
 	HARDWARE_DEFS+=-D__MONO_MOD__ -DAMT_DEV_ID=5
@@ -16,6 +18,9 @@ else ifeq ($(MODIFICATION), STEREO)
 	DEV_DESCRIPTION=\"cp100fxs\"
 else ifeq ($(MODIFICATION), DEV_BOARD)
 	HARDWARE_DEFS+=-D__MONO_MOD__ -D__DEV_BOARD__  -DAMT_DEV_ID=5
+ifeq ($(DSP_BOOT_DEBUG), 1)
+    HARDWARE_DEFS+=-DDSP_BOOT_DEBUG
+endif
 	DEV_DESCRIPTION=\"cp100fx\"
 endif
 

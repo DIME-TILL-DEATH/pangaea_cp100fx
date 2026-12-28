@@ -16,6 +16,10 @@ public:
     bool online = false;
     uint32_t sessions = 0, errors = 0;
     Telemetry telemetry;
+#ifdef __DEV_BOARD__
+    const char* startupFailure = nullptr;
+    const char* startupTimeout() const;
+#endif
     void write(const Parameter& command, uint32_t nowMs);
     // One exchange per pass, true only for a fresh valid display reading.
     bool service(bool ready, uint32_t nowMs, uint8_t tap, Levels& levels);

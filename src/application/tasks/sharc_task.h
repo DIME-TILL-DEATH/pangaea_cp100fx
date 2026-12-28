@@ -20,6 +20,17 @@ class TSharcTask: public TTask
 {
 public:
     TSharcTask();
+#ifdef __DEV_BOARD__
+    // Written before the scheduler starts; the result below is published by
+    // EVENT_BIT_DSP_STARTUP_DONE and never changed after that event.
+    void setBootResult(const char* error) { bootError = error; }
+    const char* ldrError() const { return bootError; }
+    const char* startupError() const { return bootFailure; }
+#ifdef DSP_BOOT_DEBUG
+    unsigned ldrQueued = 0, ldrSize = 0;
+    const char* startupDetail() const { return bootDetail; }
+#endif
+#endif
 #ifdef __MONO_MOD__
     Nam::Status namTransaction(const Nam::Request& request) override;
 #endif
@@ -84,6 +95,15 @@ private:
 #ifdef __MONO_MOD__
     DspControl::Session session;
     void serviceConnection(bool busReady);
+#ifdef __DEV_BOARD__
+    const char* bootError = nullptr;
+    const char* bootFailure = nullptr;
+    bool startupFinished = false;
+#ifdef DSP_BOOT_DEBUG
+    const char* bootDetail = nullptr;
+#endif
+    void finishStartup(const char* error);
+#endif
     void dispatch(const TSharcCmd& cmd);
 
     // FileSystemTask is the only producer and waits for the reply before reuse.

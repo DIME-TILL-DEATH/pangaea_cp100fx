@@ -1,6 +1,9 @@
 #include "sharc_task.h"
 #ifdef __MONO_MOD__
 #include "../dsp_control/bus.h"
+#if defined(__DEV_BOARD__) && defined(DSP_BOOT_DEBUG)
+#include "../dsp_control/frame.h"
+#endif
 #include "display_task.h"
 #endif
 
@@ -27,6 +30,17 @@ Nam::Status TSharcTask::namTransaction(const Nam::Request& request)
     namReplies->Receive(&result, portMAX_DELAY);
     return result;
 }
+
+#ifdef __DEV_BOARD__
+void TSharcTask::finishStartup(const char* error)
+{
+    if (startupFinished) return;
+    bootFailure = error;
+    startupFinished = true;
+    extern EventGroupHandle_t startEventGroup;
+    xEventGroupSetBits(startEventGroup, EVENT_BIT_DSP_STARTUP_DONE);
+}
+#endif
 
 void TSharcTask::serviceConnection(bool busReady)
 {
@@ -63,17 +77,44 @@ void TSharcTask::Code()
     xEventGroupSync(startEventGroup, EVENT_BIT_SHARCTASK_STARTED, EVENT_ALL_TASK_STARTED, portMAX_DELAY);
 #endif
     if (!queue || !queue->IsCreated()) {
+#ifdef __DEV_BOARD__
+        finishStartup(bootError ? bootError : "DSP queue error");
+#endif
         Suspend();
         return;
     }
 
 #ifdef __MONO_MOD__
     const bool busReady = DspBus::init();
+#ifdef __DEV_BOARD__
+    if (bootError) finishStartup(bootError);
+    else if (!busReady) finishStartup("SPI init error");
+    else if (!namReplies || !namReplies->IsCreated()) finishStartup("NAM queue error");
+    const TickType_t startupSince = xTaskGetTickCount();
+#endif
     const TickType_t serviceInterval = pdMS_TO_TICKS(2) + 1;
     while (true) {
         TSharcCmd cmd = {};
         queue->Receive(&cmd, serviceInterval);
+#if defined(__DEV_BOARD__) && defined(DSP_BOOT_DEBUG)
+        const uint32_t errorsBefore = session.errors;
+#endif
         serviceConnection(busReady);
+#ifdef __DEV_BOARD__
+        if (!startupFinished) {
+            if (session.startupFailure) {
+#if defined(DSP_BOOT_DEBUG)
+                if (session.errors != errorsBefore)
+                    bootDetail = DspFrame::lastError();
+#endif
+                finishStartup(session.startupFailure);
+            } else if (session.online) {
+                finishStartup(nullptr);
+            } else if (xTaskGetTickCount() - startupSince >= pdMS_TO_TICKS(1000)) {
+                finishStartup(session.startupTimeout());
+            }
+        }
+#endif
         if (cmd.type != SHARC_IDLE) dispatch(cmd);
     }
 #else

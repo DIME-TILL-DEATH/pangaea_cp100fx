@@ -50,7 +50,7 @@ echo '#include "menu.h"' > "$build/display_task.h"
     -I"$app" -I"$menu" test_nam_menu.cc "$menu/nambrowsermenu.cc" -o "$build/test"
 "$build/test"
 echo '#include "platform.h"' > "$build/display_task.h"
-for defs in "-D__MONO_MOD__ -D__DEV_BOARD__" "-D__MONO_MOD__"; do
+for defs in "-D__MONO_MOD__ -D__DEV_BOARD__ -DDSP_BOOT_DEBUG" "-D__MONO_MOD__ -D__DEV_BOARD__" "-D__MONO_MOD__"; do
     echo "Testing $defs"
     "${CXX:-c++}" -std=c++11 $flags $defs -Imock -I"$periphery" test_boot.cc -o "$build/test"
     "$build/test"

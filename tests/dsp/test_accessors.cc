@@ -51,6 +51,16 @@ void xEventGroupSync(EventGroupHandle_t group, unsigned bit, unsigned all, unsig
     synchronized = true;
 }
 
+#ifdef __DEV_BOARD__
+static unsigned startupEvents;
+void xEventGroupSetBits(EventGroupHandle_t group, unsigned bit)
+{
+    assert(synchronized && group == startEventGroup);
+    assert(bit == EVENT_BIT_DSP_STARTUP_DONE && startupEvents++ == 0);
+    assert(!SharcTask->startupError());
+}
+#endif
+
 namespace DspBus {
 bool init() { assert(synchronized); return true; }
 bool audioReady() { return true; }
@@ -64,6 +74,9 @@ void beforePoll()
     ++ticks;
     auto& knob = *static_cast<uint8_t*>(MasterVolDesc.master.ptr);
     if (++pass == 200) {
+#ifdef __DEV_BOARD__
+        assert(startupEvents == 1);
+#endif
         assert(cp100fx_get_master_volume() == 127 && knob == 127);
         assert(sys_para[System::MASTER_VOLUME] == 17 && !saves);
         assert(SharcTask->setParameter(DSP_ADDRESS_PRESET_VOLUME, 0, 7) == Result::Unsupported);

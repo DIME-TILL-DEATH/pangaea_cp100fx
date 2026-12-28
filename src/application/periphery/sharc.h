@@ -29,7 +29,11 @@ void SHARC_SpiInit(TSharcSpiMode mode);
 #ifdef __MONO_MOD__
 void SHARC_HoldReset();
 #endif
+#ifdef __DEV_BOARD__
+const char* SHARC_StartupLoad(unsigned* queued = nullptr, unsigned* size = nullptr);
+#else
 void SHARC_StartupLoad();
+#endif
 void SHARC_WaitForReady();
 void SHARC_SendData(uint16_t data);
 void SHARC_LoadAllData();

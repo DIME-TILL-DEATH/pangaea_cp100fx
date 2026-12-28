@@ -95,6 +95,9 @@ constexpr unsigned portMAX_DELAY = ~0u;
 #ifdef __MONO_MOD__
 using EventGroupHandle_t = unsigned;
 void xEventGroupSync(EventGroupHandle_t, unsigned, unsigned, unsigned);
+#ifdef __DEV_BOARD__
+void xEventGroupSetBits(EventGroupHandle_t, unsigned);
+#endif
 #else
 static_assert(EVENT_ALL_TASK_STARTED == 0xff, "STEREO keeps eight participants");
 #endif
