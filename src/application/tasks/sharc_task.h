@@ -26,10 +26,8 @@ public:
     void setBootResult(const char* error) { bootError = error; }
     const char* ldrError() const { return bootError; }
     const char* startupError() const { return bootFailure; }
-#ifdef DSP_BOOT_DEBUG
     unsigned ldrQueued = 0, ldrSize = 0;
     const char* startupDetail() const { return bootDetail; }
-#endif
 #endif
 #ifdef __MONO_MOD__
     Nam::Status namTransaction(const Nam::Request& request) override;
@@ -99,9 +97,7 @@ private:
     const char* bootError = nullptr;
     const char* bootFailure = nullptr;
     bool startupFinished = false;
-#ifdef DSP_BOOT_DEBUG
     const char* bootDetail = nullptr;
-#endif
     void finishStartup(const char* error);
 #endif
     void dispatch(const TSharcCmd& cmd);

@@ -1,6 +1,6 @@
 # Контракт управления CP100FX
 
-Действует для STM32 в `feature/dsp-spi-control` и [парной ветки SHARC](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/tree/feature/dsp-module-framework). Подключение плат, LDR, кадры и стендовые проверки описаны в [dsp-control.md](dsp-control.md).
+Действует для STM32 в `dev` и [парной ветки SHARC](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/tree/dev). Подключение плат, LDR, кадры и стендовые проверки описаны в [dsp-control.md](dsp-control.md).
 
 ## Один параметр для прибора и приложения
 
@@ -51,7 +51,7 @@
 - [parameters.cc](../src/application/dsp_control/parameters.cc) обслуживает только реализованные записи. LEVEL и EXPRESSION принимают u8 в диапазоне 0…127. MASTER.PARAMS — атомарная пара двух u8. Попытка записать её как u16 отклоняется. Первого рабочего адреса для скаляра u16 пока нет. При его добавлении задать диапазон, размер и обработчик на обоих концах. Один u16 идёт одним кадром LE, `0x1234 → 34 12`.
 - Очередь TSharcTask хранит копии команд. Результат Queued означает приём в очередь. Проверять NotReady, QueueFull, Unsupported, WrongType и OutOfRange. [MASTER](../src/application/accessors/master_setters.cc) при отказе восстанавливает значение после предварительной правки меню и публикует его без записи EEPROM. Последние принятые значения на стороне задачи сохраняются при перезапуске DSP. При установленной связи обрабатывать команды в порядке FIFO по одной за проход. При восстановлении DSP применять последнее запрошенное состояние Master.
 - [session.cc](../src/application/dsp_control/session.cc) управляет READY, INFO, записью пары, кодеком и повторным подключением. Начальное значение 127/127, без чтения MASTER и загрузки пресетов. Восстановление обходит setter, EEPROM и уведомления. [telemetry.cc](../src/application/dsp_control/telemetry.cc) опрашивает SYS и разбирает именованные поля. Между последовательными изменениями громкости даётся проход телеметрии. Реальные измерения доступны для IN/OUT.
-- [frame.cc](../src/application/dsp_control/frame.cc) проверяет длину по адресу, передаёт заголовок и тело, закрывает кадр через [bus.cc](../src/application/dsp_control/bus.cc). Неполные чтения отбрасываются. На SHARC запись публикуется только после снятия CS и проверки всего кадра. Подробности в [SPI v1](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/feature/dsp-module-framework/docs/spi-control-v1.md).
+- [frame.cc](../src/application/dsp_control/frame.cc) проверяет длину по адресу, передаёт заголовок и тело, закрывает кадр через [bus.cc](../src/application/dsp_control/bus.cc). Неполные чтения отбрасываются. На SHARC запись публикуется только после снятия CS и проверки всего кадра. Подробности в [SPI v1](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/dev/docs/spi-control-v1.md).
 
 ### Граница миграции
 

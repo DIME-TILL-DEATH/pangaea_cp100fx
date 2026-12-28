@@ -48,7 +48,7 @@ int main()
     for (unsigned status : {3u,2u,66u,130u}) {
         regs.SR=status;
         assert(!DspControl::probe());
-#if defined(__DEV_BOARD__) && defined(DSP_BOOT_DEBUG)
+#ifdef __DEV_BOARD__
         const char* expected = status == 3u ? "READY HIGH timeout" :
             status == 2u ? "SPI header error" : "SPI begin error";
         assert(std::strcmp(DspFrame::lastError(), expected) == 0);

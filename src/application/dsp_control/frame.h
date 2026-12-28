@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 namespace DspFrame {
-#if defined(__DEV_BOARD__) && defined(DSP_BOOT_DEBUG)
+#ifdef __DEV_BOARD__
 // Diagnostic for the last frame; only the SPI owner reads or writes it.
 const char* lastError();
 #endif

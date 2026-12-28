@@ -1,7 +1,7 @@
 #include "sharc_task.h"
 #ifdef __MONO_MOD__
 #include "../dsp_control/bus.h"
-#if defined(__DEV_BOARD__) && defined(DSP_BOOT_DEBUG)
+#ifdef __DEV_BOARD__
 #include "../dsp_control/frame.h"
 #endif
 #include "display_task.h"
@@ -96,17 +96,15 @@ void TSharcTask::Code()
     while (true) {
         TSharcCmd cmd = {};
         queue->Receive(&cmd, serviceInterval);
-#if defined(__DEV_BOARD__) && defined(DSP_BOOT_DEBUG)
+#ifdef __DEV_BOARD__
         const uint32_t errorsBefore = session.errors;
 #endif
         serviceConnection(busReady);
 #ifdef __DEV_BOARD__
         if (!startupFinished) {
             if (session.startupFailure) {
-#if defined(DSP_BOOT_DEBUG)
                 if (session.errors != errorsBefore)
                     bootDetail = DspFrame::lastError();
-#endif
                 finishStartup(session.startupFailure);
             } else if (session.online) {
                 finishStartup(nullptr);

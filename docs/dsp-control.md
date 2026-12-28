@@ -1,10 +1,10 @@
 # Двунаправленное управление DSP на DEV_BOARD и MONO
 
-Ветка STM32 `feature/dsp-spi-control` от dev 1046479 работает с SHARC [feature/dsp-module-framework](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/tree/feature/dsp-module-framework). Общий контракт описан в [spi-control-v1.md](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/feature/dsp-module-framework/docs/spi-control-v1.md). Первый этап реализован в исходниках и проверен на хосте. Сборка для платы и проверка сигналов ещё нужны.
+Парные ветки `dev` STM32 и [SHARC](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/tree/dev) используют общий [SPI v1](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/dev/docs/spi-control-v1.md). 28.12.2026 владелец подтвердил успешный этап DEV_BOARD после устранения сбоя первого INFO/READY handshake. Отдельные измерения, точный SHA локально проверенного образа и проверка MONO не предоставлены.
 
 ## Подготовка образа
 
-В CCES выбрать **Release** и нужную плату. После Clean и Build взять свежий `sharc-cces/Release/cp100fx_sharc.ldr`. В [.cproject](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/feature/dsp-module-framework/sharc-cces/.cproject) Release вызывает `elfloader -bspi -fbinary -HostWidth8` после линковки, по умолчанию использует внутреннюю SRAM и запускается без запечённой модели. Конфигурация SDRAM выполняет разрушающий тест внешней памяти DEV_BOARD через JTAG. Для неё шаг формирования LDR отсутствует. Один Release-образ для своей платы обслуживает и оригинальный NAM, и готовый N2P1.
+В CCES выбрать **Release** и нужную плату. После Clean и Build взять свежий `sharc-cces/Release/cp100fx_sharc.ldr`. В [.cproject](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/dev/sharc-cces/.cproject) Release вызывает `elfloader -bspi -fbinary -HostWidth8` после линковки, по умолчанию использует внутреннюю SRAM и запускается без запечённой модели. Конфигурация SDRAM выполняет разрушающий тест внешней памяти DEV_BOARD через JTAG. Для неё шаг формирования LDR отсутствует. Один Release-образ для своей платы обслуживает и оригинальный NAM, и готовый N2P1.
 
 Владелец добавляет бинарные образы ADSP-21489 для **SPI Master Boot** в `src/application/`. Оба файла могут храниться одновременно. [Выбор образа](../src/application/periphery/dsp_image.h) зависит только от MODIFICATION. DEV_BOARD также определяет `__MONO_MOD__`, поэтому проверяется первым.
 
@@ -16,7 +16,7 @@
 
 При смене платы выполнить чистую сборку с соседним SDK_embedded. `sh tests/dsp/test_image.sh` сверяет ожидаемые символы начала и конца для трёх конфигураций на хосте без LDR. В итоговой MAP проверить длину выбранного образа и отсутствие других образов в загружаемых секциях.
 
-Для DEV_BOARD соединить XP2-43 и XP2-30 (MCLK). На листе 1 PN_EB_V1A через RN15/RN16 и на листе 1 PN_FX_V2B_Mod01 через RN14D SPI2 выходит на DPI_P01 MOSI (PC3), P02 MISO (PC2), P03 SCK (PB13), P05 CS. READY выведен с DAI_P07. [Сторона SHARC](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/feature/dsp-module-framework/docs/sharc-dsp.md).
+Для DEV_BOARD соединить XP2-43 и XP2-30 (MCLK). На листе 1 PN_EB_V1A через RN15/RN16 и на листе 1 PN_FX_V2B_Mod01 через RN14D SPI2 выходит на DPI_P01 MOSI (PC3), P02 MISO (PC2), P03 SCK (PB13), P05 CS. READY выведен с DAI_P07. [Сторона SHARC](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/dev/docs/sharc-dsp.md).
 
 ## Холодный старт без пресетов
 
@@ -28,9 +28,9 @@
 
 После существующего барьера задач UI ждёт результат TSharcTask на отдельном бите того же EventGroup (0x200, не входит в маску 0x1FF). Главное меню открывается только после LDR без таймаута, READY, INFO=DSP1, записи MASTER.PARAMS, завершения CODEC_Service и первого LOAD. Таймаут ожидания подключения — 1000 мс с момента запуска транспорта; UI имеет независимый предел 2000 мс на случай зависания задачи. Первая ошибка холодного старта остаётся на экране до перезапуска STM32, даже если последующий reconnect успешен. UI продолжает вычитывать очередь без обработки команд меню. Остальные задачи и существующий reconnect не меняются.
 
-`make -C src MODIFICATION=DEV_BOARD DSP_BOOT_DEBUG=1` (по умолчанию) показывает LDR: OK/ERROR, стадию отказа, первую причину кадра (begin/header/READY HIGH/body/release/READY LOW), если применимо, и счётчик LDR (восемь hex цифр queued/size, без четырёх dummy bytes). Queued означает запись в DR, а не подтверждение последнего байта. LDR final timeout означает отсутствие TXE/BSY idle; возможен также непрочитанный хвост образа. LDR: OK не доказывает запуск DSP: его подтверждают READY, INFO и LOAD. CODEC_Service подтверждает программную последовательность записи, не аналоговый звук.
+При обычной сборке DEV_BOARD диагностика постоянно включена: экран показывает LDR: OK/ERROR, стадию отказа, первую причину кадра (begin/header/READY HIGH/body/release/READY LOW), если применимо, и счётчик LDR (восемь hex цифр queued/size, без четырёх dummy bytes). Queued означает запись в DR, а не подтверждение последнего байта. LDR final timeout означает отсутствие TXE/BSY idle; возможен также непрочитанный хвост образа. LDR: OK не доказывает запуск DSP: его подтверждают READY, INFO и LOAD. CODEC_Service подтверждает программную последовательность записи, не аналоговый звук.
 
-С `DSP_BOOT_DEBUG=0` подробности убираются, блокировка меню и экран первой ошибки остаются. MONO/STEREO сохраняют прежний запуск. При успешном старте обычное меню, без дополнительной задержки. После успешного холодного старта горячая замена DXE работает как прежде.
+Отдельного debug-режима нет. MONO/STEREO сохраняют прежний запуск. При успешном старте обычное меню, без дополнительной задержки. После успешного холодного старта горячая замена DXE работает как прежде.
 
 ## Замена DXE без перезапуска STM32
 
@@ -77,6 +77,8 @@
 [DisplayTask](../src/application/tasks/display_task.cc) сопоставляет точки 0…5 с OUT, IN, PREAMP, AMP, CAB1, CAB2. Пики снимаются до цепочки и после выходного усиления за 64 блока. Остальные точки до подключения соответствующих модулей возвращают VALID=0. Повторные окна и сообщения от предыдущей точки игнорируются. При выключенной индикации и для LED/LFO запросов уровней нет. В этом режиме I²S ISR больше не вызывает VolIndRoutine.
 
 ## Проверка
+
+28.12.2026: владелец подтвердил работу этапа после исправления SPIA. Предшествовавшая ошибка `DSP INFO error / READY HIGH timeout` была обнаружена и при холодном старте, и при отладке; экран показывал 000053E8/000053E8. Это результат стенда со слов владельца, не новый автоматизированный тест. Остальные проверки ниже — программа расширенной приёмки.
 
 - Запустить `sh tests/dsp/run.sh` рядом с cp100fx-SHARC или передать SHARC_SOURCE с путём до sharc-cces/source. Скрипт сравнивает wire.h, связывает обе реализации через модель шины и отдельно проверяет STM32 SPI2 на модели регистров. `sh tests/codec/run.sh` проверяет драйвер кодека.
 - На плате проверить холодный старт, загрузку нового DXE при работающем MCU, PC15/PB14/SCK/MOSI/MISO, отсутствие импульсов PB8 и активации PB9 во время кадров DSP. Сверить первый байт DSP1 и отсутствие кадров 81 7F. Проверить полную и прерванную запись по регистрам SHARC. Проверить восстановление при потере READY.

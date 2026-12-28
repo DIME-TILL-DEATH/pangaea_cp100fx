@@ -2,7 +2,7 @@
 
 ## Подготовка
 
-Использовать парные ветки STM32 `feature/dsp-spi-control` и [SHARC `feature/dsp-module-framework`](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/tree/feature/dsp-module-framework). Нужен свежий образ DSP с поддержкой модуля 02. Для DEV_BOARD и MONO применяются разные LDR, порядок запуска описан в [dsp-control.md](dsp-control.md). Для STEREO сохраняются прежний образ и меню модулей.
+Использовать парные ветки STM32 `dev` и [SHARC `dev`](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/tree/dev). Нужен свежий образ DSP с поддержкой модуля 02. Для DEV_BOARD и MONO применяются разные LDR, порядок запуска описан в [dsp-control.md](dsp-control.md). Для STEREO сохраняются прежний образ и меню модулей.
 
 Можно сразу скопировать оригинальный `.nam` в корневую папку `/NAM`. Поддерживаются WaveNet и SlimmableContainer с одной совместимой A2-Full (48 кГц, 8 каналов, 12 146 весов). Lite отдельно не загружается. Для сравнения подготовить бинарный вариант той же модели в корне репозитория SHARC
 
@@ -52,7 +52,7 @@ python3 sharc-cces/source/nam/tools/nam_a2_full_pack.py model.nam -o Crunch.n2p1
 
 Для JSON [парсер](nam-json.md) индексирует документ, затем [упаковщик](../src/application/nam/full_image.cc) читает выбранные веса дважды. При первом чтении заполняет таблицу и вычисляет CRC остальных сегментов. Выходной слой и масштаб находятся в конце исходного массива, но нужны в начале N2P1. При втором чтении данные формируются по мере запросов транспорта. Временная память для объекта упаковщика с парсером ограничена 5 КиБ через static_assert, отдельно учитывать стек, FatFs и strtod. [Адреса](../src/application/nam/full_layout.h) привязаны к текущей схеме SHARC. При изменении Python-упаковщика перепроверить их парным тестом.
 
-[Передача](../src/application/dsp_control/nam_transfer.cc) помещает команду SHARC_NAM в общую очередь TSharcTask. Копия одного блока хранится в TSharcTask. Единственный отправитель FileSystemTask ждёт ответа в отдельной очереди до повторного использования буфера. Только TSharcTask выполняет обмен по SPI. Это операция с файлом, для неё нет нового скалярного setter или команды USB. Для громкости сохраняется общий путь через [accessors](control-architecture.md). Не изменять файлы на карте через USB во время теста. [Контракт SHARC](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/feature/dsp-module-framework/docs/control-architecture.md).
+[Передача](../src/application/dsp_control/nam_transfer.cc) помещает команду SHARC_NAM в общую очередь TSharcTask. Копия одного блока хранится в TSharcTask. Единственный отправитель FileSystemTask ждёт ответа в отдельной очереди до повторного использования буфера. Только TSharcTask выполняет обмен по SPI. Это операция с файлом, для неё нет нового скалярного setter или команды USB. Для громкости сохраняется общий путь через [accessors](control-architecture.md). Не изменять файлы на карте через USB во время теста. [Контракт SHARC](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/dev/docs/control-architecture.md).
 
 ## Приёмка
 

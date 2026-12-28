@@ -1,7 +1,7 @@
 #ifdef __MONO_MOD__
 #include "session.h"
 #include "codec.h"
-#if defined(__DEV_BOARD__) && defined(DSP_BOOT_DEBUG)
+#ifdef __DEV_BOARD__
 #include "frame.h"
 #endif
 
@@ -34,11 +34,7 @@ bool Session::failed(uint32_t now)
     if (!startupFailure) {
         switch (phase) {
         case Phase::Qualify:
-#if defined(DSP_BOOT_DEBUG)
             startupFailure = DspFrame::lastError() ? "DSP INFO error" : "DSP BAD INFO";
-#else
-            startupFailure = "DSP INFO error";
-#endif
             break;
         case Phase::Apply: startupFailure = "MASTER error"; break;
         case Phase::Ready: startupFailure = online ? "DSP link error" : "DSP LOAD error"; break;

@@ -3,36 +3,36 @@
 #include "bus.h"
 
 namespace DspFrame {
-#if defined(__DEV_BOARD__) && defined(DSP_BOOT_DEBUG)
+#ifdef __DEV_BOARD__
 static const char* error;
 const char* lastError() { return error; }
 static void note(const char* message) { if (!error) error = message; }
 #endif
 static bool transfer(uint8_t address, uint8_t parameter, const uint8_t *tx, uint8_t *rx, unsigned size)
 {
-#if defined(__DEV_BOARD__) && defined(DSP_BOOT_DEBUG)
+#ifdef __DEV_BOARD__
     error = nullptr;
 #endif
     if (!size || size > WIRE_MAX_BODY || size != wire_length(address, parameter)) {
-#if defined(__DEV_BOARD__) && defined(DSP_BOOT_DEBUG)
+#ifdef __DEV_BOARD__
         note("SPI frame size");
 #endif
         return false;
     }
     if (!DspBus::begin()) {
-#if defined(__DEV_BOARD__) && defined(DSP_BOOT_DEBUG)
+#ifdef __DEV_BOARD__
         note("SPI begin error");
 #endif
         return false;
     }
     uint8_t received[WIRE_MAX_BODY], ignore;
     bool ok = DspBus::exchange(address, ignore) && DspBus::exchange(parameter, ignore);
-#if defined(__DEV_BOARD__) && defined(DSP_BOOT_DEBUG)
+#ifdef __DEV_BOARD__
     if (!ok) note("SPI header error");
 #endif
     if (ok) {
         ok = DspBus::waitSignal(true);
-#if defined(__DEV_BOARD__) && defined(DSP_BOOT_DEBUG)
+#ifdef __DEV_BOARD__
         if (!ok) note("READY HIGH timeout");
 #endif
     }
@@ -40,15 +40,15 @@ static bool transfer(uint8_t address, uint8_t parameter, const uint8_t *tx, uint
     constexpr uint8_t readPadding = 0xff;
     for (unsigned i = 0; ok && i < size; ++i)
         ok = DspBus::exchange(tx ? tx[i] : readPadding, received[i]);
-#if defined(__DEV_BOARD__) && defined(DSP_BOOT_DEBUG)
+#ifdef __DEV_BOARD__
     if (!ok) note("SPI body error");
 #endif
     const bool idle = DspBus::release();
-#if defined(__DEV_BOARD__) && defined(DSP_BOOT_DEBUG)
+#ifdef __DEV_BOARD__
     if (!idle) note("SPI release error");
 #endif
     const bool rearmed = DspBus::waitSignal(false);
-#if defined(__DEV_BOARD__) && defined(DSP_BOOT_DEBUG)
+#ifdef __DEV_BOARD__
     if (!rearmed) note("READY LOW timeout");
 #endif
     DspBus::end();

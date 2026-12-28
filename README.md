@@ -43,8 +43,8 @@ Select the hardware variant using `MODIFICATION` in `src/options.mk`:
 
 ## DEV_BOARD and MONO startup
 
-Build with `make -C src MODIFICATION=DEV_BOARD` or `make -C src MODIFICATION=MONO` and the sibling SDK_embedded. Use the [matching DSP](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/tree/feature/dsp-module-framework) configured for DEV_BOARD or MONO_MODEL, respectively. Both images can coexist. Clean the build when switching boards. On DEV_BOARD connect XP2-43 to XP2-30.
+Build with `make -C src MODIFICATION=DEV_BOARD` or `make -C src MODIFICATION=MONO` and the sibling SDK_embedded. Use the [matching DSP](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/tree/dev) configured for DEV_BOARD or MONO_MODEL, respectively. Both images can coexist. Clean the build when switching boards. On DEV_BOARD connect XP2-43 to XP2-30.
 
 The MCU sends the LDR once, waits for READY, reads DSP1 and writes MASTER/EXPRESSION 127/127 before starting the codec. A compatible DXE can subsequently replace the DSP program through CCES without resetting STM32. See [controls, startup and scope checks](docs/dsp-control.md).
 
-Run `sh tests/dsp/run.sh` with both repositories side by side and `sh tests/codec/run.sh`. Hardware validation is pending.
+Run `sh tests/dsp/run.sh` with both repositories side by side and `sh tests/codec/run.sh`. The owner confirmed the DEV_BOARD bring-up stage on 2026-12-28 after the SPI handshake fix. Startup diagnostics are always enabled for DEV_BOARD; a startup failure prevents the main menu until MCU restart. Detailed NAM switching and MONO qualification remain separate checks.

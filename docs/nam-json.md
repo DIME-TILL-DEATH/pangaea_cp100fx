@@ -5,7 +5,7 @@
 ## Границы
 
 - [reader.h](../src/application/json/reader.h) задаёт Json::Input и последовательно выдаёт токены UTF-8 JSON. Источник реализует seek с абсолютным смещением и read. Положительный результат read означает число байт, ноль означает конец, отрицательное значение означает ошибку. Короткое чтение допустимо. Источник принадлежит вызывающему коду, файл должен оставаться неизменным между проходами.
-- [nam_schema.h](../src/application/json/nam_schema.h) проверяет форму A2 по [эталонному конвертеру SHARC](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/feature/dsp-module-framework/sharc-cces/source/nam/tools/nam_a2_convert.py). Проверяются один массив из 23 слоёв, размеры ядер, dilations, ширина, LeakyReLU, проекция, выход с 16 отводами и отсутствие неподдерживаемых расширений.
+- [nam_schema.h](../src/application/json/nam_schema.h) проверяет форму A2 по [эталонному конвертеру SHARC](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/dev/sharc-cces/source/nam/tools/nam_a2_convert.py). Проверяются один массив из 23 слоёв, размеры ядер, dilations, ширина, LeakyReLU, проекция, выход с 16 отводами и отсутствие неподдерживаемых расширений.
 - [nam_reader.h](../src/application/json/nam_reader.h) индексирует обычный WaveNet или SlimmableContainer, выбирает вариант и возвращает веса float32 в порядке исходного NAM. Для текущего сравнения [упаковщик STM32](../src/application/nam/full_image.cc) вызывает select дважды после одного inspect и преобразует данные в N2P1.
 
 ## Два прохода
