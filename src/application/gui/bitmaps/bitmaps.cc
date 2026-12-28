@@ -229,107 +229,36 @@ void clear_string(uint8_t col, uint8_t pag, uint8_t font, uint8_t count)
 
 void effect_icon(uint8_t col, uint8_t pag, uint8_t *adr, uint8_t curs)
 {
-	uint8_t fl = 0;
-	uint32_t sym;
-	sym = adr[0];
-	sym = (sym - 32) * 6;
-	for(uint8_t i = 0; i < 8; i++)
+	// 15x11 visible pixels in two 8-pixel pages. Remove three pixels
+	// at each corner (two from the outer row, one from the next row).
+	// Keep the existing 5x7 glyph positions, including character spacing.
+	for(uint8_t i = 0; i < 15; i++)
 	{
+		uint8_t edge = (i < 7) ? i : 14 - i;
+		uint16_t shape = (edge == 0) ? 0x01fc : ((edge == 1) ? 0x03fe : 0x07ff);
+		uint16_t border = (edge == 0) ? shape : ((edge == 1) ? 0x0202 : 0x0401);
+		uint16_t glyph = 0;
+		if(i >= 2 && i < 14)
+		{
+			uint8_t offset = i - 2;
+			uint32_t sym = (adr[offset / 6] - 32) * 6;
+			glyph = (uint16_t)(SystemFont5x7[sym + offset % 6] & 0x7f) << 2;
+		}
+
+		uint16_t pixels;
+		if(curs == 1)
+			pixels = shape & ~glyph; // enabled: filled, inverted text
+		else if(curs == 2)
+			pixels = border; // blink: empty frame
+		else
+			pixels = shape & (border | glyph); // disabled: outline and text
+
 		LCD_SetColumnAddress(col + i);
 		LCD_SetPageAddress(pag);
-		if(i > 1)
-		{
-			if((SystemFont5x7[sym + i - 2] & 0xc0) == 0)
-				fl = 0;
-			else
-				fl = 1;
-			switch(curs)
-			{
-				case 0:
-					LCD_WriteData((SystemFont5x7[sym + i - 2] << 2) | 1);
-				break;
-				case 1:
-					LCD_WriteData((~(SystemFont5x7[sym + i - 2] << 2)) | 3);
-					if(fl == 1)
-						fl = 0;
-					else
-						fl = 1;
-				break;
-				case 2:
-					LCD_WriteData(1);
-					fl = 0;
-				break;
-			}
-		}
-		if((i == 1) && (curs != 1))
-			LCD_WriteData(1);
-		else
-			LCD_WriteData(0xff);
+		LCD_WriteData(pixels & 0xff);
 		LCD_SetColumnAddress(col + i);
 		LCD_SetPageAddress(pag + 1);
-		if(i != 0)
-		{
-			if(i == 1)
-			{
-				if(curs != 1)
-					LCD_WriteData(4);
-				else
-					LCD_WriteData(7);
-			}
-			else
-			{
-				if(curs != 1)
-					LCD_WriteData(4 + fl);
-				else
-					LCD_WriteData((4 + fl) | 2);
-			}
-		}
-		else
-			LCD_WriteData(7);
-	}
-	sym = adr[1];
-	sym = (sym - 32) * 6;
-	for(uint8_t i = 0; i < 7; i++)
-	{
-		LCD_SetColumnAddress(col + i + 8);
-		LCD_SetPageAddress(pag);
-		if(i < 6)
-		{
-			if((SystemFont5x7[sym + i] & 0xc0) == 0)
-				fl = 0;
-			else
-				fl = 1;
-			switch(curs)
-			{
-				case 0:
-					LCD_WriteData((SystemFont5x7[sym + i] << 2) | 1);
-				break;
-				case 1:
-					LCD_WriteData((~(SystemFont5x7[sym + i] << 2)) | 3);
-					if(fl == 1)
-						fl = 0;
-					else
-						fl = 1;
-				break;
-				case 2:
-					LCD_WriteData(1);
-					fl = 0;
-				break;
-			}
-		}
-		if(i == 6)
-			LCD_WriteData(0xff);
-		LCD_SetColumnAddress(col + i + 8);
-		LCD_SetPageAddress(pag + 1);
-		if(i != 6)
-		{
-			if(curs != 1)
-				LCD_WriteData(4 + fl);
-			else
-				LCD_WriteData((4 + fl) | 2);
-		}
-		else
-			LCD_WriteData(7);
+		LCD_WriteData(pixels >> 8);
 	}
 }
 
