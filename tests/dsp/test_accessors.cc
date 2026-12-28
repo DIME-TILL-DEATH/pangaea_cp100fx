@@ -42,8 +42,17 @@ void console_printf(const char* format, ...)
     vsnprintf(reply, sizeof reply, format, args);
     va_end(args);
 }
+EventGroupHandle_t startEventGroup = 1;
+static bool synchronized;
+void xEventGroupSync(EventGroupHandle_t group, unsigned bit, unsigned all, unsigned timeout)
+{
+    assert(!synchronized && group == startEventGroup);
+    assert(bit == 0x100 && all == 0x1ff && timeout == portMAX_DELAY);
+    synchronized = true;
+}
+
 namespace DspBus {
-bool init() { return true; }
+bool init() { assert(synchronized); return true; }
 bool audioReady() { return true; }
 }
 
@@ -88,7 +97,9 @@ void beforePoll()
         knob = 9;
         apply_descriptor(MasterVolDesc.master, 1, 0);
         assert(knob == 58 && !std::strcmp(reply, "vl_ms\r3a\n") && saves == 2);
-    } else if (pass == 209) {
+    } else if (pass >= 207 && pass < 238) {
+        assert(cp100fx_get_expression_volume() == pass - 207);
+    } else if (pass == 238) {
         assert(cp100fx_get_master_volume() == 58 && cp100fx_get_expression_volume() == 31);
         throw Finished{};
     }

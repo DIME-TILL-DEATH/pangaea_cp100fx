@@ -1,5 +1,6 @@
 #pragma once
 #include "appdefs.h"
+#include "../../../src/include/start_events.h"
 #include "module_parameter.h"
 #include <cassert>
 #include <cstring>
@@ -91,6 +92,12 @@ extern UiQueue* UITask;
 void console_printf(const char* format, ...);
 
 constexpr unsigned portMAX_DELAY = ~0u;
+#ifdef __MONO_MOD__
+using EventGroupHandle_t = unsigned;
+void xEventGroupSync(EventGroupHandle_t, unsigned, unsigned, unsigned);
+#else
+static_assert(EVENT_ALL_TASK_STARTED == 0xff, "STEREO keeps eight participants");
+#endif
 #ifdef __STEREO_MOD__
 namespace System { void setStartupValues(); }
 void DSP_SendParameter(dsp_module_address_t, uint8_t, uint8_t);

@@ -8,7 +8,6 @@ class Session {
     enum class Phase { Offline, Qualify, Apply, Codec, Ready, Backoff };
     Phase phase = Phase::Offline;
     uint32_t since = 0;
-    bool pollNext = false;
     MasterSettings requested = {MASTER_MAX, MASTER_MAX};
     MasterSettings sent = {};
     void disconnect();
@@ -17,7 +16,7 @@ public:
     bool online = false;
     uint32_t sessions = 0, errors = 0;
     Telemetry telemetry;
-    void accept(const Parameter& command) { requested.apply(command); }
+    void write(const Parameter& command, uint32_t nowMs);
     // One exchange per pass, true only for a fresh valid display reading.
     bool service(bool ready, uint32_t nowMs, uint8_t tap, Levels& levels);
 };

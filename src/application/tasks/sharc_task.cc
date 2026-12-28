@@ -1,7 +1,6 @@
 #include "sharc_task.h"
 #ifdef __MONO_MOD__
 #include "../dsp_control/bus.h"
-#include "../dsp_control/session.h"
 #include "display_task.h"
 #endif
 
@@ -16,54 +15,66 @@ TSharcTask::TSharcTask() :
 }
 
 #ifdef __MONO_MOD__
-// Single producer: FileSystemTask. Queues copy both payload and reply.
-// Only the filesystem worker waits, never the UI, ISR or audio callback.
 Nam::Status TSharcTask::namTransaction(const Nam::Request& request)
 {
-    if (!namRequests || !namReplies || !namRequests->IsCreated() || !namReplies->IsCreated())
-        return {};
-    Nam::Request copy = request;
-    if (namRequests->SendToBack(&copy, 0) != TQueue::qsrPass) return {};
+    if (!namReplies || !namReplies->IsCreated()) return {};
+    // Keep the 96-byte payload out of every scalar queue entry.
+    namRequest = request;
+    TSharcCmd cmd = {};
+    cmd.type = SHARC_NAM;
+    if (enqueue(cmd) != Result::Queued) return {};
     Nam::Status result = {};
     namReplies->Receive(&result, portMAX_DELAY);
     return result;
+}
+
+void TSharcTask::serviceConnection(bool busReady)
+{
+    DspControl::Levels levels;
+    const uint32_t now = xTaskGetTickCount() * portTICK_PERIOD_MS;
+    if (session.service(busReady && DspBus::audioReady(), now, DisplayTask->meterTap(), levels))
+        DisplayTask->showLevels(levels.tap, levels.left, levels.right);
+}
+
+void TSharcTask::dispatch(const TSharcCmd& cmd)
+{
+    switch (cmd.type) {
+    case SHARC_WRITE:
+        session.write(cmd.parameter, xTaskGetTickCount() * portTICK_PERIOD_MS);
+        break;
+    case SHARC_NAM: {
+        Nam::Status reply = {};
+        if (session.online) reply = Nam::exchange(namRequest);
+        namReplies->SendToBack(&reply, 0);
+        break;
+    }
+    default:
+        break;
+    }
 }
 #endif
 
 void TSharcTask::Code()
 {
     queue = new TQueue(queueCapacity, sizeof(TSharcCmd));
+#ifdef __MONO_MOD__
+    namReplies = new TQueue(1, sizeof(Nam::Status));
+    extern EventGroupHandle_t startEventGroup;
+    xEventGroupSync(startEventGroup, EVENT_BIT_SHARCTASK_STARTED, EVENT_ALL_TASK_STARTED, portMAX_DELAY);
+#endif
     if (!queue || !queue->IsCreated()) {
         Suspend();
         return;
     }
 
 #ifdef __MONO_MOD__
-    namRequests = new TQueue(1, sizeof(Nam::Request));
-    namReplies = new TQueue(1, sizeof(Nam::Status));
     const bool busReady = DspBus::init();
-    static DspControl::Session session;
+    const TickType_t serviceInterval = pdMS_TO_TICKS(2) + 1;
     while (true) {
         TSharcCmd cmd = {};
-        queue->Receive(&cmd, pdMS_TO_TICKS(2) + 1);
-        // Keep only the newest setting per parameter. Bound the work per poll.
-        for (unsigned count = 0; cmd.type == SHARC_WRITE; ++count) {
-            session.accept(cmd.parameter);
-            if (count + 1 == queueCapacity || !queue->MessagesWaiting()) break;
-            queue->Receive(&cmd, 0);
-        }
-        DspControl::Levels levels;
-        if (session.service(busReady && DspBus::audioReady(),
-                            xTaskGetTickCount() * portTICK_PERIOD_MS, DisplayTask->meterTap(), levels))
-            DisplayTask->showLevels(levels.tap, levels.left, levels.right);
-        // FileSystemTask owns the file. Limit bulk to one exchange per pass.
-        if (namRequests && namRequests->IsCreated() && namRequests->MessagesWaiting()) {
-            Nam::Request request;
-            namRequests->Receive(&request, 0);
-            Nam::Status response = {};
-            if (session.online) response = Nam::exchange(request);
-            namReplies->SendToBack(&response, 0);
-        }
+        queue->Receive(&cmd, serviceInterval);
+        serviceConnection(busReady);
+        if (cmd.type != SHARC_IDLE) dispatch(cmd);
     }
 #else
     System::setStartupValues();
@@ -154,7 +165,7 @@ TSharcTask::Result TSharcTask::enqueue(TSharcCmd& cmd)
 {
 #ifdef __MONO_MOD__
     // Legacy module IDs overlap the paired namespace. Never forward them by number.
-    if (cmd.type != SHARC_WRITE) return Result::Unsupported;
+    if (cmd.type != SHARC_WRITE && cmd.type != SHARC_NAM) return Result::Unsupported;
 #endif
     if (!queue || !queue->IsCreated()) return Result::NotReady;
     TQueue::TQueueSendResult result;

@@ -113,11 +113,10 @@ void MainMenu::keyUp()
 
 void MainMenu::keyDown()
 {
-	if(m_preselectedPresetNum != currentPresetNumber) return;
-
 #ifdef __MONO_MOD__
     shownChildMenu = new NamBrowserMenu(this);
 #else
+    if(m_preselectedPresetNum != currentPresetNumber) return;
     shownChildMenu = new ModulesMenu(this);
 #endif
 	shownChildMenu->show();

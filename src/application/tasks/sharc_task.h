@@ -10,6 +10,7 @@
 
 #ifdef __MONO_MOD__
 #include "../dsp_control/nam_transfer.h"
+#include "../dsp_control/session.h"
 #endif
 
 class TSharcTask: public TTask
@@ -43,7 +44,11 @@ private:
     static constexpr unsigned queueCapacity = 32;
 
     typedef enum{
-        SHARC_IDLE, SHARC_WRITE, SHARC_LEGACY_PARAMETER,
+        SHARC_IDLE, SHARC_WRITE,
+#ifdef __MONO_MOD__
+        SHARC_NAM,
+#endif
+        SHARC_LEGACY_PARAMETER,
         SHARC_SEND_PRIMARY_DATA,
         SHARC_SEND_CAB1_DATA,
         SHARC_SEND_CAB2_DATA,
@@ -77,7 +82,12 @@ private:
 
     TQueue *queue{nullptr};
 #ifdef __MONO_MOD__
-    TQueue *namRequests{nullptr};
+    DspControl::Session session;
+    void serviceConnection(bool busReady);
+    void dispatch(const TSharcCmd& cmd);
+
+    // FileSystemTask is the only producer and waits for the reply before reuse.
+    Nam::Request namRequest;
     TQueue *namReplies{nullptr};
 #endif
 

@@ -21,6 +21,18 @@ bool Session::failed(uint32_t now)
     return false;
 }
 
+void Session::write(const Parameter& command, uint32_t now)
+{
+    requested.apply(command);
+    // During startup and reconnect the Apply/Codec phases restore this snapshot.
+    if (phase != Phase::Ready || !requested.differsFrom(sent)) return;
+    if (!sendChanges(requested, sent)) {
+        failed(now);
+        return;
+    }
+    sent = requested;
+}
+
 bool Session::service(bool ready, uint32_t now, uint8_t tap, Levels& levels)
 {
     if (!ready) {
@@ -55,19 +67,10 @@ bool Session::service(bool ready, uint32_t now, uint8_t tap, Levels& levels)
         phase = Phase::Ready;
         ++sessions;
         telemetry.restart(now);
-        pollNext = false;
         return false;
     case Phase::Ready:
         break;
     }
-    // Give telemetry a turn even during continuous pedal movement.
-    if (!pollNext && requested.differsFrom(sent)) {
-        if (!sendChanges(requested, sent)) return failed(now);
-        sent = requested;
-        pollNext = true;
-        return false;
-    }
-    pollNext = false;
     const Poll result = telemetry.poll(now, tap, levels);
     if (result == Poll::Error) return failed(now);
     if (result == Poll::Loaded) online = true;

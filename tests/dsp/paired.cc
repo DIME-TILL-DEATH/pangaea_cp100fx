@@ -250,9 +250,9 @@ int main(int argc, char **)
     assert(session.telemetry.load.peak==230444 && session.telemetry.faults.mode1Failures==perf.mode1_failures);
     run(true,1200);
     for (auto header : headers) assert(header != 0x817f);
-    session.accept({WIRE_MASTER, WIRE_LEVEL, Width::U8, 3});
-    session.accept({WIRE_MASTER, WIRE_LEVEL, Width::U8, 77});
-    session.accept({WIRE_MASTER, WIRE_EXPRESSION, Width::U8, 43});
+    session.write({WIRE_MASTER, WIRE_LEVEL, Width::U8, 3}, ticks);
+    session.write({WIRE_MASTER, WIRE_LEVEL, Width::U8, 77}, ticks);
+    session.write({WIRE_MASTER, WIRE_EXPRESSION, Width::U8, 43}, ticks);
     assert(!step(true, TAP_INPUT));
     assert(readVolume(volume) && volume.level==77 && volume.expression==43);
     assert(!step(true, TAP_INPUT)); // same window, no redraw
@@ -276,15 +276,15 @@ int main(int argc, char **)
     run(false,1);
     assert(!pdn);
     run(true,9);
-    session.accept({WIRE_MASTER, WIRE_LEVEL, Width::U8, 9});
+    session.write({WIRE_MASTER, WIRE_LEVEL, Width::U8, 9}, ticks);
     run(true,5);
     assert(!pdn && cp100fx_get_master_volume()==9);
     run(true,170);
     assert(session.sessions==3 && writes.size()==9);
     // Lost grant despite a low idle pin. Recover even when no edge was sampled.
-    session.accept({WIRE_MASTER, WIRE_LEVEL, Width::U8, 12});
     failAt=1;
-    step(true, TAP_INPUT);
+    session.write({WIRE_MASTER, WIRE_LEVEL, Width::U8, 12}, ticks);
+    ++ticks;
     assert(!pdn && !session.online && session.errors==1);
     unsigned before=starts;
     run(true,49);
