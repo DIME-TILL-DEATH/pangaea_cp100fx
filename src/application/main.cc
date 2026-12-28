@@ -108,7 +108,7 @@ int main(void)
 
 	SharcTask = new TSharcTask();
 #ifdef __MONO_MOD__
-    SharcTask->Create("SharcSendData", 7*configMINIMAL_STACK_SIZE, 2);
+    SharcTask->Create("SharcSendData", 7*configMINIMAL_STACK_SIZE, 0);
 #else
     SharcTask->Create("SharcSendData", 5*configMINIMAL_STACK_SIZE, 0);
 #endif
