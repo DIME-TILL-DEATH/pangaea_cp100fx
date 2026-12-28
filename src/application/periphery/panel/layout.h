@@ -24,9 +24,10 @@ inline TUserInputState decode(uint16_t active, const ContactPin (&pins)[N], uint
 
 inline TUserInputState directKeys(uint16_t portA)
 {
-    // PN_EB SB2..SB5. PA4 is DataFlash CS.
+    // DEV_BOARD: SB4=Down, SB5=Up. SB2 is nonfunctional on the test board;
+    // SB3 is left unused for now. PA4 remains DataFlash CS.
     static constexpr ContactPin pins[] = {
-        {Control::Up, 0}, {Control::Down, 1}, {Control::Key2, 2}, {Control::Key4, 3}
+        {Control::Down, 2}, {Control::Up, 3}
     };
     return decode(~portA, pins, 20);
 }

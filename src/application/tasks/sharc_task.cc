@@ -59,6 +59,7 @@ void TSharcTask::dispatch(const TSharcCmd& cmd)
     case SHARC_BULK: {
         DspControl::BulkStatus reply = {};
         if (session.online) reply = DspControl::exchangeBulk(bulkRequest);
+        session.bulkResult(bulkRequest, reply);
         bulkReplies->SendToBack(&reply, 0);
         break;
     }

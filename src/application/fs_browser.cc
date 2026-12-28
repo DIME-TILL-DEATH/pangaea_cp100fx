@@ -16,6 +16,23 @@
 
 uint8_t TFsBrowser::impulseDirExist = 0;
 
+#ifdef __MONO_MOD__
+// One FileSystemTask producer for preview, confirmation and restore.
+static TFileSystemTask::TResponseType uploadIr(const uint8_t* pcm,
+                                              TFileSystemTask::TResponseType success)
+{
+    static uint16_t id;
+    if (++id == 0) ++id;
+    switch (Ir::upload(pcm, IR_IMAGE_BYTES, *SharcTask, id)) {
+    case Ir::Result::Playing: return success;
+    case Ir::Result::LinkError: return TFileSystemTask::rpIrLinkError;
+    case Ir::Result::Timeout: return TFileSystemTask::rpIrTimeout;
+    case Ir::Result::Invalid: return TFileSystemTask::rpFileInvalid;
+    default: return TFileSystemTask::rpIrDspError;
+    }
+}
+#endif
+
 TFsBrowser::TFsBrowser()
 {
 	fs_object_list.reserve(maxDisaplyObjects);
@@ -24,7 +41,7 @@ TFsBrowser::TFsBrowser()
 void TFsBrowser::Browse(const browse_command_t browse_command, fs_object_t& object)
 {
     // An empty directory or removed card must never dereference the iterator.
-    if (fs_object_list.empty() && (browse_command == bcCurrent ||
+    if ((fs_object_list.empty() || curr_fs_object == fs_object_list.end()) && (browse_command == bcCurrent ||
         browse_command == bcPrev || browse_command == bcNext ||
         browse_command == bcLoadImp || browse_command == bcAction)) {
         if (browse_command != bcCurrent) {
@@ -105,14 +122,8 @@ void TFsBrowser::Browse(const browse_command_t browse_command, fs_object_t& obje
 				if(LoadImpulse(object))
                 {
 #ifdef __MONO_MOD__
-                    static uint16_t id;
-                    if (++id == 0) ++id;
-                    auto result = Ir::upload(tempCabBuffer, IR_IMAGE_BYTES, *SharcTask, id);
-                    if (result != Ir::Result::Playing) {
-                        response.responseType = result == Ir::Result::LinkError ? TFileSystemTask::rpIrLinkError :
-                            result == Ir::Result::Timeout ? TFileSystemTask::rpIrTimeout :
-                            result == Ir::Result::Invalid ? TFileSystemTask::rpFileInvalid :
-                            TFileSystemTask::rpIrDspError;
+                    response.responseType = uploadIr(tempCabBuffer, TFileSystemTask::rpFileSelected);
+                    if (response.responseType != TFileSystemTask::rpFileSelected) {
                         FileSystemTask->SendResponse(response);
                         break;
                     }
@@ -141,6 +152,18 @@ void TFsBrowser::Browse(const browse_command_t browse_command, fs_object_t& obje
 			}
 			break;
 		}
+
+#ifdef __MONO_MOD__
+        case bcRestoreImp:
+        {
+            TFileSystemTask::TResponse response{};
+            response.responseType = currentPreset.cab1NameSize
+                ? uploadIr(currentPreset.cab1Data, TFileSystemTask::rpFileLoaded)
+                : TFileSystemTask::rpFileLoaded;
+            FileSystemTask->SendResponse(response);
+            break;
+        }
+#endif
 
 		case bcStartup:
 		{
@@ -224,7 +247,15 @@ void TFsBrowser::ActionSelect(fs_object_t &object)
 	{
 		if(LoadImpulse(object))
 		{
-			response.responseType = TFileSystemTask::rpFileLoaded;
+#ifdef __MONO_MOD__
+            response.responseType = uploadIr(tempCabBuffer, TFileSystemTask::rpFileLoaded);
+            if (response.responseType != TFileSystemTask::rpFileLoaded) {
+                FileSystemTask->SendResponse(response);
+                return;
+            }
+#else
+            response.responseType = TFileSystemTask::rpFileLoaded;
+#endif
 			response.file.buffer = &tempCabBuffer[0];
 
 			kgp_sdk_libc::memset(response.file.name, 0 , CAB_NAME_STRING_SIZE);

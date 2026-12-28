@@ -12,6 +12,24 @@
 #include "ui_task.h"
 #include "sharc_task.h"
 
+#ifdef __MONO_MOD__
+static void showIrError(TFileSystemTask::TResponseType type)
+{
+    const char* error = nullptr;
+    switch (type) {
+    case TFileSystemTask::rpFileInvalid: error = "Invalid IR WAV"; break;
+    case TFileSystemTask::rpIrLinkError: error = "IR link error"; break;
+    case TFileSystemTask::rpIrDspError: error = "IR DSP error"; break;
+    case TFileSystemTask::rpIrTimeout: error = "IR timeout"; break;
+    default: break;
+    }
+    if (!error) return;
+    DisplayTask->Clear();
+    DisplayTask->StringOut(0, 1, Font::fntSystem, Font::fnsNormal, error);
+    UITask->Delay(1000);
+}
+#endif
+
 CabBrowserMenu::CabBrowserMenu(AbstractMenu *parent, uint8_t cabNumber)
 {
 	topLevelMenu = parent;
@@ -84,25 +102,17 @@ void CabBrowserMenu::encoderPressed()
 
 	if(browserResponse.responseType == TFileSystemTask::TResponseType::rpFileSelected)
 	{
-		ir_cab_setter(m_cabNumber);
+        ir_cab_setter(m_cabNumber);
+#ifdef __MONO_MOD__
+        ir_volume1_setter(currentPreset.paramData.cab1.volume);
+        ir_pan1_setter(currentPreset.paramData.cab1.pan);
+#endif
 		topLevelMenu->returnFromChildMenu();
 	}
 	else
 	{
 #ifdef __MONO_MOD__
-        const char* error = nullptr;
-        switch(browserResponse.responseType) {
-        case TFileSystemTask::rpFileInvalid: error = "Invalid IR WAV"; break;
-        case TFileSystemTask::rpIrLinkError: error = "IR link error"; break;
-        case TFileSystemTask::rpIrDspError: error = "IR DSP error"; break;
-        case TFileSystemTask::rpIrTimeout: error = "IR timeout"; break;
-        default: break;
-        }
-        if (error) {
-            DisplayTask->Clear();
-            DisplayTask->StringOut(0, 1, Font::fntSystem, Font::fnsNormal, (uint8_t*)error);
-            UITask->Delay(1000);
-        }
+        showIrError(browserResponse.responseType);
 #endif
         refresh();
 	}
@@ -127,7 +137,17 @@ void CabBrowserMenu::encoderClockwise()
 void CabBrowserMenu::processBrowserResponse()
 {
 #ifdef __MONO_MOD__
-    (void)FileSystemTask->GetResponseBlocking(); // no upload while browsing
+    const auto response = FileSystemTask->GetResponseBlocking();
+    if (response.responseType == TFileSystemTask::rpFileLoaded) {
+        // Audition is already active. Restore normal volume after an invalid
+        // preview; leave the confirmed preset's PCM and enable byte intact.
+        SharcTask->setParameter(WIRE_IR, IR_VOLUME, uint8_t(currentPreset.paramData.cab1.volume));
+        SharcTask->setParameter(WIRE_IR, IR_PAN, uint8_t(currentPreset.paramData.cab1.pan));
+    } else if (response.responseType == TFileSystemTask::rpFileInvalid) {
+        SharcTask->setParameter(WIRE_IR, IR_VOLUME, uint8_t(currentPreset.paramData.cab1.volume / 2));
+    } else {
+        showIrError(response.responseType);
+    }
 #else
 
 	TFileSystemTask::TResponse browserResponse;

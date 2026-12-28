@@ -43,6 +43,7 @@ public:
 		bcStartup,
 #ifdef __MONO_MOD__
         bcNam,
+        bcRestoreImp,
 #endif
 	} browse_command_t;
 

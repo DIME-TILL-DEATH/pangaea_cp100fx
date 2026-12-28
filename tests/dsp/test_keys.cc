@@ -28,16 +28,16 @@ int main()
         for (unsigned i = 0; i < duration; i += 5, now += 5)
             controls.update(Panel::directKeys(~down ^ (now & 16)), now, 0, events);
     };
-    direct(1, 15);
+    direct(1u << 2, 15); // short pulse on active SB4
     direct(0, 25);
     assert(events.keys.empty());
     for (unsigned key = 0; key < 4; ++key) {
         direct(1u << key, 25);
-        assert(events.keys.size() == key + 1); // before release
+        assert(events.keys.size() == (key < 2 ? 0u : key - 1u)); // before release
         direct(1u << key, 1800);
         direct(0, 25);
     }
-    assert((events.keys == std::vector<unsigned>{0,1,3,5}));
+    assert((events.keys == std::vector<unsigned>{1,0}));
     const uint16_t encoder = bit(Control::Encoder);
     controls.update({encoder,encoder,0}, now, 0, events);
     controls.update({encoder,encoder,0}, now + 20, 0, events);

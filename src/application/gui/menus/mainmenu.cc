@@ -1,5 +1,7 @@
 #include "mainmenu.h"
-#include "modulesmenu/nambrowsermenu.h"
+#ifdef __MONO_MOD__
+#include "modulesmenu/a2fullmodulesmenu.h"
+#endif
 
 #include "system.h"
 #include "modules.h"
@@ -18,7 +20,6 @@
 #include "abstractmenu.h"
 #include "paramlistmenu.h"
 #include "cabnamemenu.h"
-#include "modulesmenu/guimodules.h"
 #include "attenuatormenu.h"
 #include "stereoinputmenu.h"
 #include "mastervolumemenu.h"
@@ -96,37 +97,31 @@ void MainMenu::encoderCounterClockwise()
 
 void MainMenu::keyUp()
 {
-	if(m_preselectedPresetNum != currentPresetNumber)
-	{
-		m_preselectedPresetNum = currentPresetNumber;
-		refresh();
-	}
-	else
-	{
-		if(shownChildMenu) delete shownChildMenu;
-
-		#ifdef __MONO_MOD__
-        shownChildMenu = GuiModules::createIrMenu(this);
-#else
+    if(m_preselectedPresetNum != currentPresetNumber)
+    {
+        m_preselectedPresetNum = currentPresetNumber;
+        refresh();
+    }
+    else
+    {
+        if(shownChildMenu) delete shownChildMenu;
         shownChildMenu = new CabNameMenu(this);
-#endif
-		shownChildMenu->show();
-	}
-
-	restartBlinking(0);
+        shownChildMenu->show();
+    }
+    restartBlinking(0);
 }
 
 void MainMenu::keyDown()
 {
-#ifdef __MONO_MOD__
-    shownChildMenu = new NamBrowserMenu(this);
-#else
     if(m_preselectedPresetNum != currentPresetNumber) return;
-    shownChildMenu = new ModulesMenu(this);
+    if(shownChildMenu) delete shownChildMenu;
+#ifdef __MONO_MOD__
+    shownChildMenu = new A2FullModulesMenu(this);
+#else
+    shownChildMenu = new LegacyModulesMenu(this);
 #endif
-	shownChildMenu->show();
-
-	restartBlinking(0);
+    shownChildMenu->show();
+    restartBlinking(0);
 }
 
 void MainMenu::key1()
@@ -173,13 +168,6 @@ void MainMenu::key3()
 
 void MainMenu::key4()
 {
-#ifdef __DEV_BOARD__
-    // SB5 also reaches this handler from submenus that forward System.
-    if (currentMenu == this) {
-        keyDown();
-        return;
-    }
-#endif
 	currentMenu = this;
 
 	if(shownChildMenu) delete shownChildMenu;

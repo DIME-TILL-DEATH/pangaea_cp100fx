@@ -9,6 +9,10 @@
 
 #include "sharc_task.h"
 #include "filesystem_task.h"
+#ifdef __MONO_MOD__
+#include "display_task.h"
+#include "ui_task.h"
+#endif
 
 static TParamDescriptor onParamDesc = {
 	.ptr = &currentPreset.paramData.switches.cab,
@@ -185,7 +189,22 @@ void ir_cab_setter(uint32_t value)
 void ir_cab_restore(uint32_t value)
 {
 #ifdef __MONO_MOD__
-    (void)value; // browsing does not modify the playing IR
+    if (value != 0 && value != 2) return;
+    const uint8_t enabled = currentPreset.cab1NameSize ? currentPreset.paramData.switches.cab : 0;
+    FileSystemTask->SendCommand(TFsBrowser::bcRestoreImp);
+    const auto response = FileSystemTask->GetResponseBlocking();
+    ir_volume1_setter(currentPreset.paramData.cab1.volume);
+    ir_pan1_setter(currentPreset.paramData.cab1.pan);
+    if (response.responseType == TFileSystemTask::rpFileLoaded) {
+        ir_on_setter(enabled);
+        console_printf("ir %d restore\r\n", unsigned(value));
+    } else {
+        ir_on_setter(0);
+        console_printf("ir %d restore error\r\n", unsigned(value));
+        DisplayTask->Clear();
+        DisplayTask->StringOut(0, 1, Font::fntSystem, Font::fnsNormal, "IR restore error");
+        UITask->Delay(1000);
+    }
 #else
 
 	uint8_t cabNum = value;

@@ -31,6 +31,9 @@ public:
 #endif
 #ifdef __MONO_MOD__
     DspControl::BulkStatus transaction(const DspControl::BulkRequest& request) override;
+    bool namLoaded() const { return session.namLoaded(); }
+    bool namEnabled() const { return session.namEnabled(); }
+    int cpuPercent() const { return session.cpuPercent(); }
 #endif
 
     using Result = DspControl::SubmitResult;

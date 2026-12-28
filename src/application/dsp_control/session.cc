@@ -14,6 +14,8 @@ void Session::disconnect()
     online = false;
     phase = Phase::Offline;
     irDirty = irKnown;
+    namState = 0;
+    cpu = -1;
 }
 
 #ifdef __DEV_BOARD__
@@ -50,8 +52,27 @@ bool Session::failed(uint32_t now)
     return false;
 }
 
+void Session::bulkResult(const BulkRequest& request, const BulkStatus& status)
+{
+    const uint16_t id = uint16_t(request.body[NAM_ID_OFFSET]) |
+                        (uint16_t(request.body[NAM_ID_OFFSET + 1]) << 8);
+    if (request.module != WIRE_NAM || !status.valid || !id || status.id != id) return;
+    if ((request.parameter == NAM_ACTIVATE || request.parameter == NAM_STATUS) &&
+        status.state == NAM_PLAYING && status.next == NAM_CHUNKS) namState = 2;
+    else if (status.state == NAM_SWITCHING ||
+             (status.state == NAM_FAILED &&
+              (status.error == NAM_LOAD_FAILED || status.error == NAM_AUDIO_FAILED)))
+        namState = 0;
+}
+
 void Session::write(const Parameter& command, uint32_t now)
 {
+    if (command.module == WIRE_NAM) {
+        if (validate(command) != SubmitResult::Valid || !online || !namLoaded()) return;
+        if (!writeParameter(command)) { failed(now); return; }
+        namState = command.value ? 2u : 1u;
+        return;
+    }
     if (command.module == WIRE_IR) {
         if (validate(command) != SubmitResult::Valid) return;
         const unsigned bit = 1u << command.address;
@@ -124,7 +145,14 @@ bool Session::service(bool ready, uint32_t now, uint8_t tap, Levels& levels)
     }
     const Poll result = telemetry.poll(now, tap, levels);
     if (result == Poll::Error) return failed(now);
-    if (result == Poll::Loaded) online = true;
+    if (result == Poll::Loaded) {
+        online = true;
+        const Performance& load = telemetry.load;
+        if (load.budget && load.windows) {
+            const uint64_t percent = (uint64_t(load.average) * 100u + load.budget / 2u) / load.budget;
+            cpu = percent > 999u ? 1000 : int(percent);
+        } else cpu = -1;
+    }
     return result == Poll::UpdatedLevels;
 }
 }

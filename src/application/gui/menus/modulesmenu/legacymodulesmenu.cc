@@ -1,4 +1,4 @@
-#include "modulesmenu.h"
+#include "legacymodulesmenu.h"
 
 #include "fs_browser.h"
 #include "preset.h"
@@ -21,9 +21,9 @@
 #include "controllersmenu.h"
 #include "cabbrowsermenu.h"
 
-uint8_t ModulesMenu::m_numMenu = 0;
+uint8_t LegacyModulesMenu::m_numMenu = 0;
 
-ModulesMenu::ModulesMenu(AbstractMenu* parent)
+LegacyModulesMenu::LegacyModulesMenu(AbstractMenu* parent)
 {
 	topLevelMenu = parent;
 	m_menuType = MENU_MODULES;
@@ -44,7 +44,7 @@ ModulesMenu::ModulesMenu(AbstractMenu* parent)
 	modules[13] = TR;
 }
 
-void ModulesMenu::show(TShowMode showMode)
+void LegacyModulesMenu::show(TShowMode showMode)
 {
 	for(uint8_t i=0; i<modulesCount; i++)
 	{
@@ -62,7 +62,7 @@ void ModulesMenu::show(TShowMode showMode)
 	restartBlinking(0);
 }
 
-void ModulesMenu::refresh()
+void LegacyModulesMenu::refresh()
 {
 	arrangeModules();
 
@@ -78,7 +78,7 @@ void ModulesMenu::refresh()
 	}
 }
 
-void ModulesMenu::task()
+void LegacyModulesMenu::task()
 {
 	uint8_t xCoord, yCoord;
 
@@ -97,7 +97,7 @@ void ModulesMenu::task()
 	else DisplayTask->EffectIcon(xCoord, yCoord, (uint8_t*)modules[m_numMenu].name, 2);
 }
 
-void ModulesMenu::encoderPressed()
+void LegacyModulesMenu::encoderPressed()
 {
 	presetEdited = true;
 
@@ -111,7 +111,7 @@ void ModulesMenu::encoderPressed()
 	restartBlinking(1);
 }
 
-void ModulesMenu::encoderClockwise()
+void LegacyModulesMenu::encoderClockwise()
 {
 	iconRefresh(m_numMenu);
 
@@ -121,7 +121,7 @@ void ModulesMenu::encoderClockwise()
 	restartBlinking(0);
 }
 
-void ModulesMenu::encoderCounterClockwise()
+void LegacyModulesMenu::encoderCounterClockwise()
 {
 	iconRefresh(m_numMenu);
 
@@ -131,7 +131,7 @@ void ModulesMenu::encoderCounterClockwise()
 	restartBlinking(0);
 }
 
-void ModulesMenu::keyUp()
+void LegacyModulesMenu::keyUp()
 {
 	if(presetEdited == 1)
 	{
@@ -145,7 +145,7 @@ void ModulesMenu::keyUp()
 	restartBlinking(0);
 }
 
-void ModulesMenu::keyDown()
+void LegacyModulesMenu::keyDown()
 {
 	if(*modules[m_numMenu].enablePtr)
 	{
@@ -157,7 +157,7 @@ void ModulesMenu::keyDown()
 	restartBlinking(0);
 }
 
-void ModulesMenu::key1()
+void LegacyModulesMenu::key1()
 {
 	currentMenu = this;
 
@@ -169,7 +169,7 @@ void ModulesMenu::key1()
 	restartBlinking(0);
 }
 
-void ModulesMenu::key2()
+void LegacyModulesMenu::key2()
 {
 	currentMenu = this;
 
@@ -221,7 +221,7 @@ void ModulesMenu::key2()
 	restartBlinking(0);
 }
 
-void ModulesMenu::key3()
+void LegacyModulesMenu::key3()
 {
 	if(shownChildMenu) delete shownChildMenu;
 
@@ -230,7 +230,7 @@ void ModulesMenu::key3()
 	shownChildMenu->show();
 }
 
-void ModulesMenu::key4()
+void LegacyModulesMenu::key4()
 {
 	currentMenu = this;
 
@@ -241,7 +241,7 @@ void ModulesMenu::key4()
 	shownChildMenu->show();
 }
 
-void ModulesMenu::key5()
+void LegacyModulesMenu::key5()
 {
 	currentMenu = this;
 
@@ -251,12 +251,12 @@ void ModulesMenu::key5()
 	shownChildMenu->show();
 }
 
-void ModulesMenu::iconRefresh(uint8_t num)
+void LegacyModulesMenu::iconRefresh(uint8_t num)
 {
 	DisplayTask->EffectIcon(2 + (num%7) * 18, (num/7) * 2,(uint8_t*)modules[num].name, *modules[num].enablePtr);
 }
 
-void ModulesMenu::arrangeModules()
+void LegacyModulesMenu::arrangeModules()
 {
 	uint8_t i = 0;
 
@@ -283,7 +283,7 @@ void ModulesMenu::arrangeModules()
 	modules[i++] = TR;
 }
 
-void ModulesMenu::enableCab(AbstractMenu* parent)
+void LegacyModulesMenu::enableCab(AbstractMenu* parent)
 {
 	if(currentPreset.cab1NameSize == 0)
 	{

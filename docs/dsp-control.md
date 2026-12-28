@@ -42,10 +42,10 @@
 
 | Контакт | Вход | Событие |
 |---|---|---|
-| SB2 / BUT1 | PA0 | Вверх |
-| SB3 / BUT2 | PA1 | Вниз |
-| SB4 / BUT3 | PA2 | Master |
-| SB5 / BUT4 | PA3 | На главном экране NAM, в подменю прежняя функция System |
+| SB2 / BUT1 | PA0 | Не используется (не работает на стенде) |
+| SB3 / BUT2 | PA1 | Не используется |
+| SB4 / BUT3 | PA2 | Down |
+| SB5 / BUT4 | PA3 | Up |
 | S1 / ENC_BUT | PC6 | Нажатие энкодера |
 
 Вращение использует PC4/PC5. SB6 аппаратно сбрасывает SHARC, SB8/SB9 подключены к DAI_P16/P3. USART2 и DMA клавиатуры на DEV_BOARD отключены. F_SEL флеш-памяти на PA4. На схеме указана AT45DB641, драйвер рассчитан на AT45DB321. Проверить маркировку, размер страницы и адресацию. При ошибке монтирования DEV_BOARD использует настройки в ОЗУ без автоформатирования.
@@ -89,3 +89,5 @@
 ### IR extension
 
 Module 03: volume 00, pan 01, enable 02 (U8). BEGIN/DATA/COMMIT/ABORT/STATUS/ACTIVATE use common bulk geometry and CRC16; IR image is 12288 octets PCM24 LE including zero padding, 128 DATA chunks. STATUS read 83 F4. The typed Session remembers requested scalar settings; file reload is explicit. See [IR browser](ir-browser.md).
+
+A2FullModulesMenu uses existing UI_TASK/TIM4 and refresh() to render the DSP audio load from SYS.LOAD about every 800 ms, only when changed. NAM enable: write 02 00, one byte 0/1; no CRC on scalar write. Select NM or IR in the modules menu with the encoder. See [control architecture](control-architecture.md#меню-a2-full).

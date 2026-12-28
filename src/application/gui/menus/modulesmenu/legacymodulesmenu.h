@@ -1,5 +1,5 @@
-#ifndef MODULESMENU_H_
-#define MODULESMENU_H_
+#ifndef LEGACYMODULESMENU_H_
+#define LEGACYMODULESMENU_H_
 
 #include "abstractmenu.h"
 #include "nameeditmenu.h"
@@ -50,10 +50,10 @@ public:
 	}
 };
 
-class ModulesMenu : public AbstractMenu
+class LegacyModulesMenu : public AbstractMenu
 {
 public:
-	ModulesMenu(AbstractMenu* parent);
+	LegacyModulesMenu(AbstractMenu* parent);
 
 	void show(TShowMode swhoMode = FirstShow) override;
 	void refresh() override;
@@ -86,16 +86,16 @@ private:
 
 	void arrangeModules();
 
-	TModule modules[ModulesMenu::modulesCount];
-	TModule modulesPrevState[ModulesMenu::modulesCount];
-	uint8_t prevEnabledState[ModulesMenu::modulesCount];
+	TModule modules[LegacyModulesMenu::modulesCount];
+	TModule modulesPrevState[LegacyModulesMenu::modulesCount];
+	uint8_t prevEnabledState[LegacyModulesMenu::modulesCount];
 
 	TModule RF{"RF", &currentPreset.paramData.switches.resonance_filter, rf_on_setter, &GuiModules::createRfMenu};
 	TModule GT{"GT", &currentPreset.paramData.switches.gate, gate_on_setter, &GuiModules::createGateMenu};
 	TModule CM{"CM", &currentPreset.paramData.switches.compressor, compressor_on_setter, &GuiModules::createCompressorMenu};
 	TModule PR{"PR", &currentPreset.paramData.switches.preamp, preamp_on_setter, &GuiModules::createPreampMenu};
 	TModule PA{"PA", &currentPreset.paramData.switches.amp, amp_on_setter, &GuiModules::createAmpMenu};
-	TModule IR{"IR", &currentPreset.paramData.switches.cab, ir_on_setter, &GuiModules::createIrMenu, &ModulesMenu::enableCab};
+	TModule IR{"IR", &currentPreset.paramData.switches.cab, ir_on_setter, &GuiModules::createIrMenu, &LegacyModulesMenu::enableCab};
 	TModule EQ{"EQ", &currentPreset.paramData.switches.eq, eq_on_setter, &GuiModules::createEqMenu};
 	TModule PH{"PH", &currentPreset.paramData.switches.phaser, phaser_on_setter, &GuiModules::createPhaserMenu};
 	TModule FL{"FL", &currentPreset.paramData.switches.flanger, flanger_on_setter, &GuiModules::createFlangerMenu};
@@ -106,4 +106,4 @@ private:
 	TModule TR{"TR", &currentPreset.paramData.switches.tremolo, tremolo_on_setter, &GuiModules::createTremoloMenu};
 };
 
-#endif /* MODULESMENU_H_ */
+#endif /* LEGACYMODULESMENU_H_ */

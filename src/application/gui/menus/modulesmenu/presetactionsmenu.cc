@@ -9,7 +9,7 @@
 #include "sharc_task.h"
 #include "ui_task.h"
 
-#include "modulesmenu.h"
+#include "legacymodulesmenu.h"
 #include "copyselectmenu.h"
 #include "preset_accessors.h"
 

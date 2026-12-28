@@ -157,6 +157,19 @@ void testNam()
     const auto oldWeight = test_hot_weight();
     assert(oldCrc == DspFrame::readU32LE(images[3].data() + 24));
     assert(cp100fx_nam_audio_state == CP100FX_NAM_ACTIVE);
+    // Scalar enable uses the real paired transport and existing NAM lifecycle.
+    assert(DspControl::writeParameter({WIRE_NAM,NAM_ENABLE,DspControl::Width::U8,0}));
+    for (unsigned i=0;i<CP100FX_NAM_FADE_BLOCKS;++i) audioBlock();
+    assert(cp100fx_nam_audio_state == CP100FX_NAM_OFF);
+    const auto stopped = cp100fx_nam_audio_blocks;
+    audioBlock();
+    assert(cp100fx_nam_audio_blocks == stopped);
+    assert(DspControl::writeParameter({WIRE_NAM,NAM_ENABLE,DspControl::Width::U8,1}));
+    audioBlock();
+    assert(cp100fx_nam_audio_state == CP100FX_NAM_WARMING);
+    for (unsigned i=1;i<CP100FX_NAM_WARM_BLOCKS+CP100FX_NAM_FADE_BLOCKS;++i) audioBlock();
+    assert(cp100fx_nam_audio_state == CP100FX_NAM_ACTIVE);
+    assert(cp100fx_nam_audio_crc == oldCrc && test_hot_weight() == oldWeight);
     assert(run(Action::Next) == Result::Selected);
     failRead = true;
     assert(run(Action::Load) == Result::FileError);

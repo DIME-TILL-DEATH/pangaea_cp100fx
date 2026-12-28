@@ -82,6 +82,9 @@ void beforePoll()
         assert(SharcTask->setParameter(DSP_ADDRESS_PRESET_VOLUME, 0, 7) == Result::Unsupported);
         assert(SharcTask->setParameter(WIRE_MASTER, WIRE_LEVEL, uint16_t(2)) == Result::WrongType);
         assert(SharcTask->setParameter(WIRE_MASTER, WIRE_PARAMS, uint16_t(2)) == Result::Unsupported);
+        assert(SharcTask->setParameter(WIRE_NAM, NAM_ENABLE, uint16_t(1)) == Result::WrongType);
+        assert(SharcTask->setParameter(WIRE_NAM, NAM_ENABLE, uint8_t(2)) == Result::OutOfRange);
+        assert(!SharcTask->namLoaded() && !SharcTask->namEnabled());
         receiveLine("    \r");
         assert(!ui.last);
         receiveLine("vl_ms 10000\r");

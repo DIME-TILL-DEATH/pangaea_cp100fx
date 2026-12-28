@@ -167,11 +167,7 @@ AbstractMenu* GuiModules::createCab1Menu(AbstractMenu* parentMenu)
 {
 	ParamListMenu* menu = new ParamListMenu(parentMenu, MENU_CABSIM);
 
-	#ifdef __MONO_MOD__
-    const uint8_t paramNum = 5;
-#else
     const uint8_t paramNum = 4;
-#endif
 	BaseParam* params[paramNum];
 
 	params[0] = new StringOutParam((const char*)currentPreset.cab1Name);
@@ -181,7 +177,6 @@ AbstractMenu* GuiModules::createCab1Menu(AbstractMenu* parentMenu)
 
 #ifdef __MONO_MOD__
 	params[2] = new BaseParam(BaseParam::GUI_PARAMETER_PAN, &IrDesc.pan1);
-    params[4] = new StringListParam(&IrDesc.on, {"Off", "On"}, 4);
 #endif
 
 #ifdef __STEREO_MOD__

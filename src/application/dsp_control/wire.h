@@ -20,7 +20,7 @@ enum { MASTER_MAX = 127, MASTER_LEVEL_OFFSET = 0, MASTER_EXPRESSION_OFFSET = 1, 
 /* One in-flight object. Every bulk frame ends in CRC16/IBM-3740 LE,
  * including its two header octets in the calculation. */
 enum WireNamParameter {
-    NAM_BEGIN = 0xf0, NAM_DATA, NAM_COMMIT, NAM_ABORT, NAM_STATUS, NAM_ACTIVATE
+    NAM_ENABLE = 0, NAM_BEGIN = 0xf0, NAM_DATA, NAM_COMMIT, NAM_ABORT, NAM_STATUS, NAM_ACTIVATE
 };
 enum WireNamState {
     NAM_IDLE, NAM_RECEIVING, NAM_CHECKING, NAM_VERIFIED,
@@ -91,6 +91,7 @@ enum {
 
 static inline unsigned int wire_length(unsigned int address, unsigned int param)
 {
+    if (address == WIRE_NAM && param == NAM_ENABLE) return 1;
     if (address == WIRE_IR) {
         if (param == IR_VOLUME || param == IR_PAN || param == IR_ENABLE) return 1;
     }
