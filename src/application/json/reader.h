@@ -47,7 +47,7 @@ public:
     bool equals(const char* ascii) const
     {
         return (current == Token::Key || current == Token::String) &&
-               complete && strcmp(text, ascii) == 0;
+               complete && ::strcmp(text, ascii) == 0;
     }
 
     const char* decimal() const

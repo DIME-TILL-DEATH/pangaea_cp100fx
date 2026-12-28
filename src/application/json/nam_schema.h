@@ -82,9 +82,9 @@ inline bool numeric(const Json::Reader& reader, double& value)
     const char* text = reader.decimal();
     if (!text) return false;
     // The reference decodes JSON integers before conversion (-0 is 0).
-    if (strcmp(text, "-0") == 0) { value = 0.0; return true; }
+    if (::strcmp(text, "-0") == 0) { value = 0.0; return true; }
     char* end = nullptr;
-    value = strtod(text, &end);
+    value = ::strtod(text, &end);
     return *end == 0 && value >= -DBL_MAX && value <= DBL_MAX;
 }
 

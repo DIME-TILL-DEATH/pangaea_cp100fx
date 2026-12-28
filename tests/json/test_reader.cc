@@ -1,3 +1,11 @@
+// Match SDK_embedded: the global C function and an independent SDK
+// overload are both visible when the storage task includes the parser.
+#include <string.h>
+namespace kgp_sdk_libc {
+int strcmp(const char*, const char*);
+}
+using namespace kgp_sdk_libc;
+
 #include "nam_reader.h"
 #include <algorithm>
 #include <cassert>

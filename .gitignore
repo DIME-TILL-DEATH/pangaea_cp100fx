@@ -15,6 +15,9 @@ doc/
 *.obj
 *.elf
 
+# Generated linker script
+[Cc]ab[Ss]im.ld
+
 # Linker output
 *.ilk
 *.map

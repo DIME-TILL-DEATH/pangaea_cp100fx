@@ -225,7 +225,7 @@ uint8_t midi_clk_pos = 0;
 volatile uint8_t sysEx_fl = 0;
 void ISR_midi_recieve()
 {
-	volatile uint16_t errors = USART1->SR; // Drop errors flags
+	(void)USART1->SR; // Read SR before DR to clear USART error flags.
 	uint8_t uart_buf = USART1->DR; // auto drop USART_IT_RXNE
 	if(!MidiTask) return;
 
