@@ -1,4 +1,5 @@
 #include "mainmenu.h"
+#include "modulesmenu/nambrowsermenu.h"
 
 #include "system.h"
 #include "modules.h"
@@ -112,9 +113,12 @@ void MainMenu::keyUp()
 
 void MainMenu::keyDown()
 {
-	if(m_preselectedPresetNum != currentPresetNumber) return;
-
-	shownChildMenu = new ModulesMenu(this);
+#ifdef __MONO_MOD__
+    shownChildMenu = new NamBrowserMenu(this);
+#else
+    if(m_preselectedPresetNum != currentPresetNumber) return;
+    shownChildMenu = new ModulesMenu(this);
+#endif
 	shownChildMenu->show();
 
 	restartBlinking(0);
@@ -164,6 +168,13 @@ void MainMenu::key3()
 
 void MainMenu::key4()
 {
+#ifdef __DEV_BOARD__
+    // SB5 also reaches this handler from submenus that forward System.
+    if (currentMenu == this) {
+        keyDown();
+        return;
+    }
+#endif
 	currentMenu = this;
 
 	if(shownChildMenu) delete shownChildMenu;

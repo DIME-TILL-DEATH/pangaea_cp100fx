@@ -26,9 +26,13 @@ enum dsp_indicator_source_t
 };
 
 void SHARC_SpiInit(TSharcSpiMode mode);
-void SHARC_StartupLoad();
+#ifdef __MONO_MOD__
+void SHARC_HoldReset();
+#endif
 #ifdef __DEV_BOARD__
-bool SHARC_AudioReady();
+const char* SHARC_StartupLoad(unsigned* queued = nullptr, unsigned* size = nullptr);
+#else
+void SHARC_StartupLoad();
 #endif
 void SHARC_WaitForReady();
 void SHARC_SendData(uint16_t data);

@@ -1,3 +1,4 @@
+#include "parameter_setter.h"
 #include "reverb_setters.h"
 
 #include "console_helpers.h"

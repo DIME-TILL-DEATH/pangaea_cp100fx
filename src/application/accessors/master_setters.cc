@@ -8,7 +8,6 @@
 #include "modules.h"
 
 #include "sharc_task.h"
-#include "io_task.h"
 #include "display_task.h"
 
 #ifdef __MONO_MOD__
@@ -65,11 +64,25 @@ void attenuator_source_setter(uint32_t value)
 #endif
 
 //=======================================Master volume=============================================================
-static TParamDescriptor masterVolParamDesc = {
+#ifdef __MONO_MOD__
+// The knob must start at the actual DSP gain. Preserve the stored setting
+// through unrelated system saves until the user explicitly changes MASTER.
+static uint8_t activeMaster;
+void master_volume_init()
+{
+    activeMaster = MASTER_MAX;
+}
+#endif
+
+static const TParamDescriptor masterVolParamDesc = {
+#ifdef __MONO_MOD__
+    .ptr = &activeMaster,
+#else
 	.ptr = &sys_para[System::MASTER_VOLUME],
+#endif
 	.handlerStr = "vl_ms",
-	.dspAddress = DSP_ADDRESS_MASTER,
-	.dspPosition = PARAM_EQUAL_POS,
+	.dspAddress = DSP_NOT_USED,
+	.dspPosition = WIRE_LEVEL,
 	.name = "Master volume",
 	.setterHandler = master_volume_setter
 };
@@ -90,12 +103,33 @@ TMasterVolDesc MasterVolDesc = {
 
 void master_volume_setter(uint32_t value)
 {
-	uint8_t* value_ptr = (uint8_t*)masterVolParamDesc.ptr;
-	*value_ptr = value;
-	SharcTask->setParameter(DSP_ADDRESS_MASTER, *value_ptr, 0);
-	console_printf("%s\r%02x\n", masterVolParamDesc.handlerStr, *value_ptr);
+    const auto& descriptor = MasterVolDesc.master;
+    auto& level = *static_cast<uint8_t*>(descriptor.ptr);
+    // BaseParam edits the bound byte before invoking the setter.
+#ifdef __MONO_MOD__
+    static uint8_t accepted = MASTER_MAX;
+#else
+    static uint8_t accepted = sys_para[System::MASTER_VOLUME];
+#endif
+    if (value <= MASTER_MAX &&
+        SharcTask->setParameter(WIRE_MASTER, descriptor.dspPosition, uint8_t(value)) == TSharcTask::Result::Queued) {
+        accepted = uint8_t(value);
+        level = accepted;
+        sys_para[System::MASTER_VOLUME] = level;
+#ifdef __STEREO_MOD__
+        DisplayTask->PotWrite();
+#endif
+        EEPROM_DelayedSaveSystemData();
+    } else {
+        level = accepted;
+    }
+    console_printf("%s\r%02x\n", descriptor.handlerStr, level);
+}
 
-	EEPROM_DelayedSaveSystemData();
+void master_expression_setter(uint32_t value)
+{
+    if (value <= MASTER_MAX)
+        SharcTask->setParameter(WIRE_MASTER, WIRE_EXPRESSION, uint8_t(value));
 }
 
 void phones_volume_setter(uint32_t value)
@@ -225,7 +259,7 @@ void set_master_handlers(TTranslator *translator)
 	translator->AddAccessorHandler("vl_at_mode", attenuator_source_setter);
 #endif
 
-	translator->AddAccessorHandler("vl_ms", master_volume_setter);
+	translator->AddAccessorHandler(MasterVolDesc.master.handlerStr, MasterVolDesc.master.setterHandler);
 	translator->AddAccessorHandler("vl_ph", phones_volume_setter);
 
 	translator->AddAccessorHandler("meq_on", meq_on_setter);

@@ -1,3 +1,4 @@
+#include "parameter_setter.h"
 #include "resonance_filter_setters.h"
 #include "console_helpers.h"
 
@@ -139,6 +140,14 @@ TRfDesc RfDesc = {
 	.volume = volumeParamDesc,
 	.lfo = lfoParamDesc
 };
+
+// Transient wah position has no published Console parameter.
+void rf_external_setter(uint32_t value)
+{
+    currentPreset.modulesBuf[RFILTER_EXT] = value;
+    SharcTask->setParameter(DSP_ADDRESS_RESONANCE_FILTER, RFILTER_EXT_POS,
+                            currentPreset.modulesBuf[RFILTER_EXT]);
+}
 
 void rf_on_setter(uint32_t value)
 {

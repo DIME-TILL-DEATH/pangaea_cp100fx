@@ -4,6 +4,7 @@
 #include "appdefs.h"
 #include "fs_browser.h"
 #include "preset.h"
+#include "../storage/nam_library.h"
 
 class TFileSystemTask: public TTask
 {
@@ -42,8 +43,19 @@ public:
 
 	fs_object_t& Object() { return object; }
 
+#ifdef __MONO_MOD__
+    void requestNam(Nam::Action action);
+    void cardRemoved() { library.cancelRead(); }
+    bool namBusy() const { return namPending; }
+    Nam::View namView() const { return library.view(); }
+#endif
 private:
-	void Code() override;
+#ifdef __MONO_MOD__
+    Nam::Library library;
+    Nam::Action namAction = Nam::Action::Open;
+    volatile bool namPending = false;
+#endif
+    void Code() override;
 	TQueue *queue;
 	TQueue *responseQueue;
 	fs_object_t object;

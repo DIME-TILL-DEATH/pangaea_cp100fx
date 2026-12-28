@@ -1,10 +1,13 @@
 #include "gpio.h"
+#ifdef __MONO_MOD__
+#include "../dsp_control/bus.h"
+#endif
 
 #include "periphery.h"
 
 #include "system.h"
 
-#include "io_task.h"
+#include "panel/panel.h"
 #include "sdtest_task.h"
 
 #ifdef __DEV_BOARD__
@@ -15,7 +18,6 @@
 
 	TExtiLine extiEncA = {EXTI_PortSourceGPIOC, EXTI_PinSource4, EXTI_Line4};
 	TExtiLine extiEncB = {EXTI_PortSourceGPIOC, EXTI_PinSource5, EXTI_Line5};
-	TExtiLine extiEncButton = {EXTI_PortSourceGPIOC, EXTI_PinSource6, EXTI_Line6};
 #else
 	TControlPin pinEncA = {GPIOC, GPIO_Pin_13};
 	TControlPin pinEncB = {GPIOC, GPIO_Pin_14};
@@ -23,7 +25,6 @@
 
 	TExtiLine extiEncA = {EXTI_PortSourceGPIOC, EXTI_PinSource13, EXTI_Line13};
 	TExtiLine extiEncB = {EXTI_PortSourceGPIOC, EXTI_PinSource14, EXTI_Line14};
-	TExtiLine extiEncButton = {EXTI_PortSourceGPIOC, EXTI_PinSource15, EXTI_Line15};
 #endif
 
 TControlPin pinSdDetect = {GPIOA, GPIO_Pin_8};
@@ -44,6 +45,10 @@ void HW_GpioInit()
 	GPIO_InitStructure.GPIO_PuPd = GPIO_PuPd_UP;
 
 	GPIO_InitStructure.GPIO_Pin = pinSdDetect.pin;
+#ifdef __DEV_BOARD__
+    // PN_EB_V1A SB2..SB5 are active low. PA4 remains flash CS.
+    GPIO_InitStructure.GPIO_Pin |= GPIO_Pin_0 | GPIO_Pin_1 | GPIO_Pin_2 | GPIO_Pin_3;
+#endif
 	GPIO_Init(GPIOA, &GPIO_InitStructure);
 
 	GPIO_InitStructure.GPIO_Pin = pinEncA.pin | pinEncB.pin | pinEncButton.pin; // Encoder
@@ -51,28 +56,27 @@ void HW_GpioInit()
 
 	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_OUT;
 
+#ifndef __DEV_BOARD__ // PC4 and PC5 must stay encoder inputs on the bench.
 	GPIO_SetBits(GPIOC, GPIO_Pin_4);
 	GPIO_ResetBits(GPIOC, GPIO_Pin_5);
 	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_4|GPIO_Pin_5; // Key_reg_sc | LED4 green |
 	GPIO_Init(GPIOC, &GPIO_InitStructure);
 
+#endif
 	GPIO_ResetBits(GPIOB, GPIO_Pin_11);
 	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_11; // LED3 green
 	GPIO_Init(GPIOB, &GPIO_InitStructure);
 
-#ifdef __DEV_BOARD__
-	// PB14 is the SHARC SPI chip-select on DEV_BOARD. Keep it inactive;
-	// SPI2 is used only for AK4621 configuration in this build.
-	GPIO_SetBits(GPIOB, GPIO_Pin_14);
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_14;
-	GPIO_Init(GPIOB, &GPIO_InitStructure);
-#else
+#ifndef __DEV_BOARD__
 	GPIO_ResetBits(GPIOB, GPIO_Pin_14);
 	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_14; // LED4 red
 	GPIO_Init(GPIOB, &GPIO_InitStructure);
 #endif
 
-	GPIO_InitStructure.GPIO_Pin = GPIO_Pin_3|GPIO_Pin_4|GPIO_Pin_15; // key_usart | key_usart | I2S3ws
+    GPIO_InitStructure.GPIO_Pin = GPIO_Pin_15; // I2S3 WS
+#ifndef __DEV_BOARD__
+    GPIO_InitStructure.GPIO_Pin |= GPIO_Pin_3 | GPIO_Pin_4; // USART2 keys
+#endif
 	GPIO_InitStructure.GPIO_Mode = GPIO_Mode_AF;
 	GPIO_Init(GPIOA, &GPIO_InitStructure);
 
@@ -93,8 +97,10 @@ void HW_GpioInit()
 
 	GPIO_PinAFConfig(GPIOB, GPIO_PinSource6, GPIO_AF_USART1);
 	GPIO_PinAFConfig(GPIOB, GPIO_PinSource7, GPIO_AF_USART1);
+#ifndef __DEV_BOARD__
 	GPIO_PinAFConfig(GPIOA, GPIO_PinSource3, GPIO_AF_USART2);
 	GPIO_PinAFConfig(GPIOA, GPIO_PinSource4, GPIO_AF_USART2);
+#endif
 
 	GPIO_PinAFConfig(GPIOB, GPIO_PinSource4, GPIO_AF_I2S3ext);
 
@@ -118,13 +124,6 @@ void HW_ExtiInit()
 
 	SYSCFG_EXTILineConfig(extiEncA.portSource, extiEncA.pinSource);
 	SYSCFG_EXTILineConfig(extiEncB.portSource, extiEncB.pinSource);
-#ifdef __DEV_BOARD__
-	SYSCFG_EXTILineConfig(EXTI_PortSourceGPIOC, EXTI_PinSource6);
-#else
-	// TODO: why not working with struct? NVIC don't calling
-	SYSCFG_EXTILineConfig(EXTI_PortSourceGPIOC, EXTI_PinSource15);
-#endif
-
 	EXTI_InitStruct.EXTI_Mode = EXTI_Mode_Interrupt;
 	EXTI_InitStruct.EXTI_Trigger = EXTI_Trigger_Falling;
 	EXTI_InitStruct.EXTI_LineCmd = ENABLE;
@@ -132,21 +131,19 @@ void HW_ExtiInit()
 	EXTI_InitStruct.EXTI_Line = extiEncB.line;
 	EXTI_Init(&EXTI_InitStruct);
 
-	EXTI_InitStruct.EXTI_Line = extiEncButton.line;
-	EXTI_Init(&EXTI_InitStruct);
-
 	SYSCFG_EXTILineConfig(extiSdDetect.portSource, extiSdDetect.pinSource);
 	EXTI_InitStruct.EXTI_Trigger = EXTI_Trigger_Rising_Falling;
 	EXTI_InitStruct.EXTI_Line = extiSdDetect.line;
 	EXTI_Init(&EXTI_InitStruct);
 
-	NVIC_InitTypeDef NVIC_InitStructure;
+	NVIC_InitTypeDef NVIC_InitStructure = {};
+	NVIC_InitStructure.NVIC_IRQChannelCmd = ENABLE;
 
 #ifdef __DEV_BOARD__
 	NVIC_InitStructure.NVIC_IRQChannel = EXTI9_5_IRQn;
 	NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = NVIC_PRIORITY_ENCODER_READ;
 	NVIC_Init(&NVIC_InitStructure);
-#else __DEV_BOARD__
+#else
 	NVIC_InitStructure.NVIC_IRQChannel = EXTI15_10_IRQn;
 	NVIC_InitStructure.NVIC_IRQChannelPreemptionPriority = NVIC_PRIORITY_ENCODER_READ;
 	NVIC_Init(&NVIC_InitStructure);
@@ -155,6 +152,7 @@ void HW_ExtiInit()
 
 void HW_AdcPinInit()
 {
+#ifndef __DEV_BOARD__ // PC0 belongs to RESET_DSP on this board.
 	GPIO_InitTypeDef GPIO_InitStructure;
 	GPIO_InitStructure.GPIO_Speed = GPIO_High_Speed;
 	GPIO_InitStructure.GPIO_OType = GPIO_OType_PP;
@@ -184,6 +182,7 @@ void HW_AdcPinInit()
 		GPIO_InitStructure.GPIO_Pin = GPIO_Pin_1;
 		GPIO_Init(GPIOC, &GPIO_InitStructure);
 	}
+#endif
 }
 
 void HW_PinUsbInit()
@@ -246,18 +245,24 @@ extern "C" void EXTI9_5_IRQHandler()
 		if(SDTestTask) SDTestTask->Give();
 	}
 
-	ISR_encoder_read();
+#if defined(__MONO_MOD__) && !defined(__DEV_BOARD__)
+    DspBus::readyIrq();
+#else
+    Panel::encoderIrq();
+#endif
 }
 
 extern "C" void EXTI15_10_IRQHandler()
 {
-	if(EXTI_GetITStatus(extiSdDetect.line))
-	{
-		EXTI_ClearITPendingBit(extiSdDetect.line);
-
-		if(SDTestTask) SDTestTask->Give();
-	}
-
-	ISR_encoder_read();
+#ifdef __DEV_BOARD__
+    DspBus::readyIrq();
+#else
+#ifdef __STEREO_MOD__
+    if (EXTI_GetITStatus(extiSdDetect.line)) {
+        EXTI_ClearITPendingBit(extiSdDetect.line);
+        if (SDTestTask) SDTestTask->Give();
+    }
+#endif
+    Panel::encoderIrq();
+#endif
 }
-

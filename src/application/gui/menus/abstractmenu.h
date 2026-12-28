@@ -4,7 +4,7 @@
 #include "appdefs.h"
 
 #include "stringoutparam.h"
-#include "io_task.h"
+#include "../../input/events.h"
 
 enum gui_menu_type
 {
@@ -58,6 +58,7 @@ enum gui_menu_type
 	MENU_GATE,
 	MENU_RESONANCE_FILTER,
 
+	MENU_NAM_BROWSER,
 	MENU_ABSTRACT = 255
 
 

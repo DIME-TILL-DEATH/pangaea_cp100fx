@@ -35,6 +35,10 @@ void attenuator_vol_setter(uint32_t value);
 void attenuator_source_setter(uint32_t value);
 #endif
 
+#ifdef __MONO_MOD__
+void master_volume_init();
+#endif
+void master_expression_setter(uint32_t value);
 void master_volume_setter(uint32_t value);
 void phones_volume_setter(uint32_t value);
 void meq_on_setter(uint32_t value);

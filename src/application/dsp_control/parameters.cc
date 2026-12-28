@@ -1,0 +1,50 @@
+#ifdef __MONO_MOD__
+#include "parameters.h"
+#include "frame.h"
+
+namespace DspControl {
+void MasterSettings::apply(const Parameter& command)
+{
+    if (validate(command) != SubmitResult::Valid) return;
+    if (command.address == WIRE_LEVEL) level = command.value;
+    else expression = command.value;
+}
+
+bool readVolume(MasterSettings& settings)
+{
+    uint8_t data[MASTER_BYTES];
+    if (!DspFrame::read(WIRE_MASTER, WIRE_PARAMS, data, sizeof data)) return false;
+    if (data[MASTER_LEVEL_OFFSET] > MASTER_MAX || data[MASTER_EXPRESSION_OFFSET] > MASTER_MAX)
+        return false;
+    settings = {data[MASTER_LEVEL_OFFSET], data[MASTER_EXPRESSION_OFFSET]};
+    return true;
+}
+
+bool setVolume(const MasterSettings& settings)
+{
+    if (settings.level > MASTER_MAX || settings.expression > MASTER_MAX) return false;
+    uint8_t data[MASTER_BYTES];
+    data[MASTER_LEVEL_OFFSET] = settings.level;
+    data[MASTER_EXPRESSION_OFFSET] = settings.expression;
+    return DspFrame::write(WIRE_MASTER, WIRE_PARAMS, data, sizeof data);
+}
+
+bool writeParameter(const Parameter& command)
+{
+    if (validate(command) != SubmitResult::Valid) return false;
+    uint8_t data[2];
+    DspFrame::writeU16LE(data, command.value);
+    return DspFrame::write(command.module, command.address, data, unsigned(command.width));
+}
+
+bool sendChanges(const MasterSettings& requested, const MasterSettings& sent)
+{
+    const bool levelChanged = requested.level != sent.level;
+    const bool expressionChanged = requested.expression != sent.expression;
+    if (levelChanged && expressionChanged) return setVolume(requested);
+    if (levelChanged) return writeParameter({WIRE_MASTER, WIRE_LEVEL, Width::U8, requested.level});
+    if (expressionChanged) return writeParameter({WIRE_MASTER, WIRE_EXPRESSION, Width::U8, requested.expression});
+    return true;
+}
+}
+#endif

@@ -1,29 +1,30 @@
 # CP100FX STM32 — Roadmap
 
-## Current baseline
+## Текущий этап
 
-The DEV_BOARD PN_EB_V1A STM32 firmware initializes AK4621 over SPI2 while SHARC is loaded and run independently from CCES. The owner confirmed audible audio at the headphone output with this arrangement.
+1. DEV_BOARD: владелец подтвердил успешный этап запуска после исправления SPI-handshake (28.12.2026). Постоянная диагностика старта описана в [dsp-control.md](docs/dsp-control.md). Расширенная приёмка: проверить SB5 до и после поворота энкодера и отдельно выяснить, почему на стенде при нажатии SB2 и SB3 не менялись PA0 и PA1.
+2. [Холодный старт и повторное подключение](docs/dsp-control.md) реализованы для DEV_BOARD и MONO. Раздельный выбор образов DEV и MONO проверен по символам объектных файлов. Добавить реальные образы, проверить границы образа в MAP, SPI Master Boot, смену направления шины, READY, INFO, запись 127/127 и запуск AK4621 без пресетов. Загрузить второй DXE при работающей STM32. Проверить восстановление последних уровней и mute.
+3. На PN_EB_V1A проверить PA0…PA3, кнопку энкодера и PA4 при работе с DataFlash. Проверить маркировку, размер страницы и адресацию AT45DB641 до квалификации записи. На MONO проверить совместную работу EXTI9 и SD, опрос 74HC165. STEREO оставить на прежнем LDR. Затем подключать параметры с enabled, точки PREAMP, AMP, CAB1 и CAB2, блочную передачу IR.
+4. [Браузер и загрузка NAM](docs/nam-browser.md) реализованы. На стенде проверить время до ACTIVE, повторную загрузку, обрыв чтения, работу без IMPULSE и регулировку Master во время передачи.
 
-## Development stages
-
-1. **DEV_BOARD codec/peripheral baseline — complete**
-   - DEV_BOARD pin mapping is aligned with PN_EB_V1A schematic.
-   - STM32 SPI2 configures AK4621; STM32 I2S3 remains slave.
-   - STM32 does not reset, boot, or send runtime commands to standalone SHARC.
-
-   - Resetting STM32 after SHARC startup restored audio. Verify PC15 level-based startup in both orders and after reloading the DSP.
-
-2. **Runtime control integration**
-   - Reintroduce STM32-controlled SHARC boot and runtime control as a coordinated cross-repository change.
-   - Preserve current DEV_BOARD standalone behavior unless its role is explicitly changed.
-   - Keep READY/handshake, SPI framing and parameter packet definitions synchronized.
-
-3. **Production variants**
-   - Verify MONO/STEREO GPIO, codec and SHARC pin mappings against the correct hardware schematics.
-   - Preserve existing production boot/data transfer semantics while validating hardware-specific configuration.
-
-4. **Release readiness**
+5. **Release readiness**
    - Maintain reproducible build options and programming procedures.
    - Validate the complete device startup and UI/control behavior with the integrated SHARC firmware.
+
+## Оригинальные профили NAM
+
+- [Парсер](docs/nam-json.md) подключён к браузеру. Для сравнения STM32 формирует N2P1 без кэша. На реальных профилях сравнить [Prep, Send, DSP и All](docs/nam-browser.md), проверить стеки, свободный heap и Flash. Учесть результаты при выборе окончательного места перестановки весов.
+- Для ручного выбора профиля ориентир порядка секунды допустим. Для смены пресетов планируется заранее готовить коэффициенты в ОЗУ SHARC и переключать их без разбора JSON. Подтвердить объём доступной памяти и время переключения на стенде.
+
+## Управление
+
+- Реализован [контракт панели, USB Serial, MIDI и DSP](docs/control-architecture.md) для общего ввода и коротких команд MASTER. Хостовые проверки пройдены.
+- Проверить на стенде путь от энкодера и CDC до MASTER, отклик панели, уведомления при MIDI GateThresh и поведение под нагрузкой. Проверить пропуски в очередях UI и при переоткрытии USB.
+- Провести аудит адресов и единиц DSP. Предварительно SYS=0, MASTER=1, NAM=2 для N2P1. Переносить каждый эффект с собственным enabled, диапазонами и парными тестами. Для первого u16 проверить одну транзакцию LE и обрыв кадра.
+
+## Отдельные будущие задачи
+
+- Тюнер и USB-аудио. Проверить передачу чистого входа по I²S при сохранении частоты аудиотракта, фильтрацию и децимацию.
+- Delay и Tap Tempo. Перейти от счётчика кадров I²S к монотонному таймеру. Согласовать с SHARC диапазон и передачу времени задержки в миллисекундах.
 
 See the SHARC repository [ROADMAP.md](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/dev/ROADMAP.md) for shared audio/DSP milestones.

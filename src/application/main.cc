@@ -28,6 +28,9 @@
 #include "sdtest_task.h"
 #include "midi_task.h"
 #include "sharc_task.h"
+#ifdef __MONO_MOD__
+#include "master_setters.h"
+#endif
 
 
 EventGroupHandle_t startEventGroup;
@@ -35,6 +38,10 @@ EventGroupHandle_t startEventGroup;
 int main(void)
 {
 	sysclock = GetCpuClock();
+#ifdef __MONO_MOD__
+    SHARC_HoldReset();
+    CODEC_Init(); // Assert PDN before storage, display and shared SPI setup.
+#endif
 
 	LCD_Init();
 	display_start(0);
@@ -43,6 +50,12 @@ int main(void)
 	HW_Delay(0xfffff);
 
 	EEPROM_Start();
+#ifdef __MONO_MOD__
+    master_volume_init();
+    // Initialize CCM before any menu or task reads it. No preset file I/O.
+    kgp_sdk_libc::memset(&currentPreset, 0, sizeof currentPreset);
+    Preset::SetDefaultValues(&currentPreset);
+#endif
 
 	HW_GpioInit();
 	HW_ExtiInit();
@@ -53,20 +66,20 @@ int main(void)
 
 	HW_TimersInit();
 
-#ifdef __DEV_BOARD__
-	// SPI2 is shared with the AK4621 control interface; configure the bus
-	// as master without resetting or loading the SHARC DSP.
-	SHARC_SpiInit(TSharcSpiMode::SPI_MASTER);
-#else
 	SHARC_SpiInit(TSharcSpiMode::SPI_SLAVE);
+#ifdef __DEV_BOARD__
+    unsigned ldrQueued, ldrSize;
+    const char* ldrError = SHARC_StartupLoad(&ldrQueued, &ldrSize);
+#else
 	SHARC_StartupLoad();
+#endif
 	SHARC_SpiInit(TSharcSpiMode::SPI_MASTER);
+#ifndef __MONO_MOD__
+	CODEC_Init();
 #endif
 
-	CODEC_Init();
-
 	display_start(1);
-#ifndef __DEV_BOARD__
+#ifndef __MONO_MOD__
 	SHARC_LoadAllData();
 #endif
 
@@ -98,8 +111,17 @@ int main(void)
 	MidiTask = new TMidiTask();
 	MidiTask->Create("MidiSend", 10*configMINIMAL_STACK_SIZE, 1);
 
-SharcTask = new TSharcTask();
-	SharcTask->Create("SharcSendData", 5*configMINIMAL_STACK_SIZE, 0);
+	SharcTask = new TSharcTask();
+#ifdef __DEV_BOARD__
+    SharcTask->setBootResult(ldrError);
+    SharcTask->ldrQueued = ldrQueued;
+    SharcTask->ldrSize = ldrSize;
+#endif
+#ifdef __MONO_MOD__
+    SharcTask->Create("SharcSendData", 7*configMINIMAL_STACK_SIZE, 0);
+#else
+    SharcTask->Create("SharcSendData", 5*configMINIMAL_STACK_SIZE, 0);
+#endif
 
 	ConsoleTask = new TConsoleTask(256);
 	ConsoleTask->Create("CONS", 20*configMINIMAL_STACK_SIZE, 0);

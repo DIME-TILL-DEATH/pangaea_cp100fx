@@ -2,6 +2,10 @@
 
 This repository contains the STM32-side firmware for the CP100FX guitar processor. The STM32 application manages product-level functions and coordinates the dedicated SHARC DSP in normal product modes.
 
+[Контракт управления](docs/control-architecture.md) описывает панель, USB Serial, MIDI, дескрипторы и передачу параметров. [Загрузка и SPI](docs/dsp-control.md) описывает платозависимые настройки и испытания.
+
+[Выбор и загрузка A2-Full с карты памяти](docs/nam-browser.md) для DEV_BOARD и MONO.
+
 ## Responsibilities
 The STM32 firmware is responsible for:
 - startup and peripheral initialization;
@@ -26,26 +30,21 @@ The DSP audio processing runs on the ADSP-21489. It is not implemented in this r
 Select the hardware variant using `MODIFICATION` in `src/options.mk`:
 
 - `STEREO` — normal STM32-controlled SHARC boot and runtime SPI protocol.
-- `MONO` — normal STM32-controlled SHARC boot and runtime SPI protocol.
-- `DEV_BOARD` — hardware bring-up mode. SHARC firmware is loaded and started directly from CCES using the programmer; the SHARC build uses its own `CP100FX_STANDALONE_BRINGUP=1`. STM32 initializes its available peripherals and configures AK4621 through SPI2, but does not reset, boot, load data into, or send runtime SPI commands to SHARC.
-
-In DEV_BOARD, the SHARC task remains as a command-queue sink to keep existing application callers valid. PB14, the DEV_BOARD SHARC chip-select, is kept inactive while SPI2 is used for codec register writes.
+- `MONO` and `DEV_BOARD` use the [paired control protocol](docs/dsp-control.md) without automatically loading presets. Place `Pangaea_CP100FX_NAM_MONO.ldr` for MONO and `Pangaea_CP100FX_NAM_DEV.ldr` for DEV_BOARD in `src/application/`. Supply a binary SPI Master LDR built for the selected board. There is no fallback to either old mono image.
 
 ## Where to start
 - [Agent instructions](AGENTS.md) — mandatory workflow and cross-repository rules.
+- [Input and DSP control review](docs/control-architecture.md) — proposed architecture and migration.
 - [Current handoff](Handoff.md) — current DEV_BOARD workflow, status and test limitations.
 - [STM32 startup](src/application/main.cc)
 - [SHARC interface and loader](src/application/periphery/sharc.cc)
 - [Codec setup](src/application/periphery/codec.cc)
 - [Build configuration](src/options.mk)
 
-## DEV_BOARD audio startup
+## DEV_BOARD and MONO startup
 
-Use the [paired SHARC branch](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/tree/feature/nam-production-memory-sdram) with DEV_BOARD standalone and jumper XP2-43 to XP2-30. Older DSP builds keep READY high and will leave the codec in reset.
+Build with `make -C src MODIFICATION=DEV_BOARD` or `make -C src MODIFICATION=MONO` and the sibling SDK_embedded. Use the [matching DSP](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/tree/dev) configured for DEV_BOARD or MONO_MODEL, respectively. Both images can coexist. Clean the build when switching boards. On DEV_BOARD connect XP2-43 to XP2-30.
 
-- PC15 is pulled high while the DSP is absent. PB8 holds AK4621 in reset. The UI can run while waiting for CCES.
-- SHARC holds DAI_P07 low after 64 completed DMA blocks. TSharcTask polls the level with a three-tick queue timeout at 1 kHz. A sampled high restarts the sequence. A debugger halt that leaves READY low does not signal a reload.
-- After at least 5 ms low, PB8 rises. After at least 100 ms the task writes 0xA264 then 0xA103 (0xA102 if muted). After another 15 ms it sends 0xA301. Tuner and USB mute requests are applied by the same task.
-- Check both power-up orders, STM32 reset and a fresh DXE load. Scope PC15, PB8, SDTO and SDTI, then check stereo audio with an input signal. Confirm no SPI2 codec writes while waiting.
+The MCU sends the LDR once, waits for READY, reads DSP1 and writes MASTER/EXPRESSION 127/127 before starting the codec. A compatible DXE can subsequently replace the DSP program through CCES without resetting STM32. See [controls, startup and scope checks](docs/dsp-control.md).
 
-Run `sh tests/codec/run.sh` for host GPIO/SPI tests of the codec driver. Target builds require the sibling SDK_embedded tree.
+Run `sh tests/dsp/run.sh` with both repositories side by side and `sh tests/codec/run.sh`. The owner confirmed the DEV_BOARD bring-up stage on 2026-12-28 after the SPI handshake fix. Startup diagnostics are always enabled for DEV_BOARD; a startup failure prevents the main menu until MCU restart. Detailed NAM switching and MONO qualification remain separate checks.

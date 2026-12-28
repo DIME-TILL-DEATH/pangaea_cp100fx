@@ -76,12 +76,12 @@ void TTranslator::enter_handler(TTranslator *rl)
 		rl->current = rl->history.begin();
 
 	// в качестве буфера используется обновленная текущая строка списка истории
-	kgp_sdk_libc::strcpy(*(rl->current), command_line);
+	if (*(rl->current) != command_line) kgp_sdk_libc::strcpy(*(rl->current), command_line);
 	command_line = *(rl->current);
 
-	if((*command_line))
+	command_line = TrimStr(command_line);
+	if (*command_line)
 	{
-		command_line = TrimStr(command_line);
 
 		size_t argc = StrWordCount(command_line);
 		const_symbol_type_ptr_t argv[argc];
@@ -99,23 +99,25 @@ void TTranslator::enter_handler(TTranslator *rl)
 
 		if(set_it != rl->setter_handler_map.end())
 		{
-			if(argc == 2)
-			{
-				char *end;
-				uint16_t val = kgp_sdk_libc::strtol(argv[1], &end, 16);
-				UITask->setParam((*set_it).second, val);
-			}
-			else if(argc == 3) // hack for eq and controllers
-			{
-				char *end;
-				uint16_t num = kgp_sdk_libc::strtol(argv[1], &end, 16);
-				uint16_t val = kgp_sdk_libc::strtol(argv[2], &end, 16);
-				UITask->setParam((*set_it).second, (num & 0xFFFF) << 16 | val & 0xFFFF);
-			}
-			else
-			{
-				UITask->setParam((*set_it).second, 0);
-			}
+            // A missing value retains the existing no-argument command convention.
+            if (argc == 1) {
+                UITask->setParam(set_it->second, 0);
+            } else if (argc == 2 || argc == 3) {
+                // EQ and controller commands carry an index before the value.
+                // Validate both words before narrowing or shifting.
+                uint32_t argument = 0;
+                bool valid = true;
+                for (size_t i = 1; i < argc; ++i) {
+                    char *end;
+                    const long word = kgp_sdk_libc::strtol(argv[i], &end, 16);
+                    if (end == argv[i] || *end || word < 0 || word > UINT16_MAX) {
+                        valid = false;
+                        break;
+                    }
+                    argument = (argument << 16) | uint32_t(word);
+                }
+                if (valid) UITask->setParam(set_it->second, argument);
+            }
 		}
 
 		if(cmd_it == rl->command_handler_map.end() && set_it == rl->setter_handler_map.end())
@@ -173,9 +175,10 @@ TTranslator::symbol_type_ptr_t TTranslator::TrimStr(symbol_type_ptr_t s)
 	//trim string left
 	while((*s == ' '))
 		s++;
+	if (!*s) return s;
 	//trim string right
 	char *tmp = s + kgp_sdk_libc::strlen(s) - 1;
-	while((*tmp == ' '))
+	while(tmp > s && *tmp == ' ')
 		*(tmp--) = 0;
 	return s;
 }

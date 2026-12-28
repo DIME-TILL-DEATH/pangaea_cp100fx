@@ -72,8 +72,8 @@ protected:
 	bool m_encoderKnobSelected;
 
 	TIndicatorType m_indicatorType{TIndicatorType::VOL_INDICATOR_OFF};
-	dsp_indicator_source_t m_indicatorSource;
-	uint8_t* m_indicatorParam_ptr;
+	dsp_indicator_source_t m_indicatorSource{DSP_INDICATOR_OUT};
+	uint8_t* m_indicatorParam_ptr{nullptr};
 
 	void printPage(bool forceDrawIcon = false);
 };

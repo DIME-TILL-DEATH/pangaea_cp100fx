@@ -8,7 +8,7 @@
 #include "console_helpers.h"
 
 #include "ui_task.h"
-#include "sharc_task.h"
+#include "resonance_filter_setters.h"
 
 #include "tapmenu.h"
 
@@ -32,8 +32,7 @@ void Controller::SetData(const TController& controller, uint8_t data)
 		case Controller::Dst::RfLFOrate: UITask->setParam(rf_rate_setter, val); break;
 
 		case Controller::Dst::RfFreq: // wah-wah, not presented in gui
-			currentPreset.modulesBuf[RFILTER_EXT] = val;
-			SharcTask->setParameter(DSP_ADDRESS_RESONANCE_FILTER, RFILTER_EXT_POS, currentPreset.modulesBuf[RFILTER_EXT]);
+			UITask->setParam(rf_external_setter, val);
 		break;
 
 		case Controller::Dst::RfLFOTAP:
