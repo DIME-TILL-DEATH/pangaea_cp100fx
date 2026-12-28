@@ -13,6 +13,8 @@ extern "C" {
 #include "audio/audio.h"
 #include "audio/audio_perf.h"
 #include "audio/meters.h"
+#include "dsp/dsp_chain.h"
+#include "modules/gate/gate.h"
 }
 
 TickType_t ticks;
@@ -142,7 +144,7 @@ int main(int argc, char **)
     assert(validate({WIRE_MASTER, WIRE_LEVEL, Width::U8, 128}) == SubmitResult::OutOfRange);
     assert(!writeParameter({WIRE_MASTER, WIRE_PARAMS, Width::U16, 0x1234}));
     assert(!writeParameter({WIRE_SYSTEM, WIRE_INFO, Width::U8, 1}));
-    assert(!writeParameter({WIRE_NAM, WIRE_LEVEL, Width::U8, 1}));
+    assert(!writeParameter({WIRE_NAM, 0x7f, Width::U8, 1}));
     assert(probe());
     uint32_t budget = 123;
     assert(readBudget(budget) && budget == 262144);
@@ -301,8 +303,22 @@ int main(int argc, char **)
     CODEC_Mute();
     run(true,205);
     assert(pdn && session.online && writes[writes.size()-2]==0xa102);
+    cp100fx_dsp_chain_init();
+    const auto gateStart = headers.size();
     extern void testAccessors();
     testAccessors();
+    unsigned gateFrames = 0;
+    for (auto i = gateStart; i < headers.size(); ++i)
+        if ((headers[i] >> 8) == WIRE_GATE)
+            gateFrames |= 1u << (headers[i] & 255u);
+    assert(gateFrames == 15u && cp100fx_gate.needs_process());
+    int l[32], r[32], outL[32], outR[32];
+    for (unsigned i=0;i<32;++i) l[i]=r[i]=1000;
+    for (unsigned i=0;i<4;++i) cp100fx_dsp_chain_process(l,r,outL,outR,32);
+    assert(outL[31]==0 && outR[31]==0);
+    assert(writeParameter({WIRE_GATE,GATE_ENABLE,Width::U8,0}));
+    for (unsigned i=0;i<4;++i) cp100fx_dsp_chain_process(l,r,outL,outR,32);
+    assert(!cp100fx_gate.needs_process() && outL[31]>0 && outR[31]>0);
     extern void testNam();
     testNam();
     assert(starts==ends);

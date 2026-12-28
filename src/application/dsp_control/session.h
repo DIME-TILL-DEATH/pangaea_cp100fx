@@ -13,6 +13,8 @@ class Session {
     MasterSettings sent = {};
     uint8_t irValues[3] = {IR_MAX, IR_CENTER, 0};
     unsigned irKnown = 0, irDirty = 0;
+    uint8_t gateValues[4] = {0, GATE_DEFAULT_THRESHOLD, GATE_DEFAULT_ATTACK, GATE_DEFAULT_DECAY};
+    unsigned gateKnown = 0, gateDirty = 0;
     // Single-word snapshots, written only by TSharcTask and read by UI.
     volatile unsigned namState = 0; // 0 unavailable, 1 loaded/off, 2 loaded/on
     volatile int cpu = -1;

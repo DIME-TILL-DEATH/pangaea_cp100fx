@@ -8,6 +8,8 @@
 #include "preset.h"
 #include "ir_setters.h"
 #include "nam_setters.h"
+#include "gate_setters.h"
+#include "guimodules.h"
 
 uint8_t A2FullModulesMenu::selected = 0;
 
@@ -30,8 +32,9 @@ void A2FullModulesMenu::show(TShowMode)
 
 void A2FullModulesMenu::refresh()
 {
-    static const char* const names[] = {"NM", "IR"};
-    const uint8_t enabled[] = {uint8_t(SharcTask->namEnabled()),
+    static const char* const names[] = {"GT", "NM", "IR"};
+    const uint8_t enabled[] = {uint8_t(currentPreset.paramData.switches.gate != 0),
+                               uint8_t(SharcTask->namEnabled()),
                                uint8_t(currentPreset.paramData.switches.cab != 0)};
     for (unsigned i = 0; i < modulesCount; ++i) {
         const uint8_t state = (i == selected && blinkFlag) ? 2 : enabled[i];
@@ -80,7 +83,8 @@ void A2FullModulesMenu::keyDown()
 {
     if (FileSystemTask->namBusy()) return;
     restartBlinking(0);
-    if (selected == 0) showChild(new NamBrowserMenu(this));
+    if (selected == 0) showChild(GuiModules::createGateMenu(this));
+    else if (selected == 1) showChild(new NamBrowserMenu(this));
     else showChild(new CabBrowserMenu(this, 0));
 }
 
@@ -88,6 +92,8 @@ void A2FullModulesMenu::encoderPressed()
 {
     if (FileSystemTask->namBusy()) return;
     if (selected == 0) {
+        gate_on_setter(!currentPreset.paramData.switches.gate);
+    } else if (selected == 1) {
         if (!SharcTask->namLoaded()) { keyDown(); return; }
         nam_on_setter(!SharcTask->namEnabled());
     } else {

@@ -58,6 +58,10 @@ int main(void)
     currentPreset.paramData.cab1.volume = IR_MAX;
     currentPreset.paramData.cab1.pan = IR_CENTER;
     currentPreset.paramData.switches.cab = 0;
+    currentPreset.paramData.switches.gate = 0;
+    currentPreset.paramData.gate.threshold = GATE_DEFAULT_THRESHOLD;
+    currentPreset.paramData.gate.attack = GATE_DEFAULT_ATTACK;
+    currentPreset.paramData.gate.decay = GATE_DEFAULT_DECAY;
 #endif
 
 	HW_GpioInit();

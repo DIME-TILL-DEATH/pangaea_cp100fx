@@ -4,7 +4,7 @@
 /* Identical on both processors. Lengths count wire octets, never sizeof.
  * No C structure layout or SHARC word address is part of the ABI. */
 typedef enum {
-    WIRE_SYSTEM = 0, WIRE_MASTER = 1, WIRE_NAM = 2, WIRE_IR = 3
+    WIRE_SYSTEM = 0, WIRE_MASTER = 1, WIRE_NAM = 2, WIRE_IR = 3, WIRE_GATE = 4
 } WireModule;
 
 #define WIRE_READ 0x80u
@@ -55,6 +55,11 @@ enum {
     IR_PCM24 = 1, IR_MAX = 127, IR_CENTER = 63
 };
 
+/* Legacy module gate: raw GUI bytes, independent of global input mute. */
+enum WireGateParameter { GATE_ENABLE = 0, GATE_THRESHOLD_BYTE, GATE_ATTACK_BYTE, GATE_DECAY_BYTE };
+enum { GATE_MAX = 127, GATE_DEFAULT_THRESHOLD = 64, GATE_DEFAULT_ATTACK = 0,
+       GATE_DEFAULT_DECAY = 8 };
+
 static inline unsigned int wire_crc16_octet(unsigned int crc, unsigned int octet)
 {
     unsigned int bit;
@@ -91,6 +96,7 @@ enum {
 
 static inline unsigned int wire_length(unsigned int address, unsigned int param)
 {
+    if (address == WIRE_GATE && param <= GATE_DECAY_BYTE) return 1;
     if (address == WIRE_NAM && param == NAM_ENABLE) return 1;
     if (address == WIRE_IR) {
         if (param == IR_VOLUME || param == IR_PAN || param == IR_ENABLE) return 1;

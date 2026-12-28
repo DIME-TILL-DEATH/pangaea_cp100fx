@@ -40,7 +40,8 @@ public:
     Result setParameter(WireModule module, uint8_t parameter, uint8_t value);
     Result setParameter(WireModule module, uint8_t parameter, uint16_t value);
 
-    // Separate type for callers still targeting the STEREO firmware.
+    // Legacy descriptor addresses: STEREO forwards unchanged; paired builds
+    // explicitly translate only implemented modules/parameters.
     Result setParameter(dsp_module_address_t module, uint8_t position, uint8_t value);
     Result sendPrimaryData(uint8_t* cabMainData, uint8_t* cabAuxData,
             Preset::TModulesData* modulesData, uint8_t presetNum = 0);

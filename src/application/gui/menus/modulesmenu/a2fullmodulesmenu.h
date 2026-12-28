@@ -16,7 +16,7 @@ public:
     // Serial MONO retains the legacy Master key; no extra menu is created.
     void key2() override;
 private:
-    static constexpr unsigned modulesCount = 2;
+    static constexpr unsigned modulesCount = 3;
     static uint8_t selected;
     uint8_t drawn[modulesCount];
     int drawnCpu = -2;

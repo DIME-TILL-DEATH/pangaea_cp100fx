@@ -91,3 +91,5 @@
 Module 03: volume 00, pan 01, enable 02 (U8). BEGIN/DATA/COMMIT/ABORT/STATUS/ACTIVATE use common bulk geometry and CRC16; IR image is 12288 octets PCM24 LE including zero padding, 128 DATA chunks. STATUS read 83 F4. The typed Session remembers requested scalar settings; file reload is explicit. See [IR browser](ir-browser.md).
 
 A2FullModulesMenu uses existing UI_TASK/TIM4 and refresh() to render the DSP audio load from SYS.LOAD about every 800 ms, only when changed. NAM enable: write 02 00, one byte 0/1; no CRC on scalar write. Select NM or IR in the modules menu with the encoder. See [control architecture](control-architecture.md#меню-a2-full).
+
+Gate module (04): 00 enable, 01 threshold, 02 attack, 03 decay; each one U8. Existing legacy GateDesc and ng_* commands are translated at TSharcTask's legacy address overload. On A2FullModulesMenu select GT, press Down for the existing gate parameter editor, click encoder for enable. Gate settings replay after reconnect; no global gate changes. SHARC detector sees raw ADC, applies gain after NAM before IR.

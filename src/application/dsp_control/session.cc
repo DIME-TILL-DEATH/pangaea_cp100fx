@@ -14,6 +14,7 @@ void Session::disconnect()
     online = false;
     phase = Phase::Offline;
     irDirty = irKnown;
+    gateDirty = gateKnown;
     namState = 0;
     cpu = -1;
 }
@@ -67,6 +68,14 @@ void Session::bulkResult(const BulkRequest& request, const BulkStatus& status)
 
 void Session::write(const Parameter& command, uint32_t now)
 {
+    if (command.module == WIRE_GATE) {
+        if (validate(command) != SubmitResult::Valid) return;
+        const unsigned bit = 1u << command.address;
+        gateValues[command.address] = uint8_t(command.value);
+        gateKnown |= bit;
+        gateDirty |= bit;
+        return;
+    }
     if (command.module == WIRE_NAM) {
         if (validate(command) != SubmitResult::Valid || !online || !namLoaded()) return;
         if (!writeParameter(command)) { failed(now); return; }
@@ -133,6 +142,18 @@ bool Session::service(bool ready, uint32_t now, uint8_t tap, Levels& levels)
         return false;
     case Phase::Ready:
         break;
+    }
+    if (online && gateDirty) {
+        // Restore coefficients before enable on a SHARC-only restart.
+        // Parameter 0 (enable) is therefore sent last when several are dirty.
+        for (unsigned i = 1; i <= 4; ++i) {
+            const uint8_t p = i % 4;
+            const unsigned bit = 1u << p;
+            if (!(gateDirty & bit)) continue;
+            if (!writeParameter({WIRE_GATE, p, Width::U8, gateValues[p]})) return failed(now);
+            gateDirty &= ~bit;
+            return false;
+        }
     }
     if (online && irDirty) {
         for (uint8_t p = IR_VOLUME; p <= IR_ENABLE; ++p) {

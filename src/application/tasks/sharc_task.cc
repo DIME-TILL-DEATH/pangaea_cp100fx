@@ -9,6 +9,10 @@
 
 #include "preset.h"
 #include "system.h"
+#ifdef __MONO_MOD__
+#include "modules.h"
+#include "../accessors/gate_setters.h"
+#endif
 
 TSharcTask *SharcTask = nullptr;
 
@@ -196,10 +200,26 @@ TSharcTask::Result TSharcTask::submit(const DspControl::Parameter& parameter)
 
 TSharcTask::Result TSharcTask::setParameter(dsp_module_address_t module, uint8_t position, uint8_t value)
 {
+#ifdef __MONO_MOD__
+    // Compatibility boundary: existing accessors/descriptors keep legacy IDs.
+    // Translate only supported fields, never forward a legacy address as-is.
+    if (module == DSP_ADDRESS_MODULES_ENABLE && position == ENABLE_GATE)
+        return setParameter(WIRE_GATE, GATE_ENABLE, value);
+    if (module == DSP_ADDRESS_GATE) {
+        switch (position) {
+        case GATE_THRESHOLD_POS: return setParameter(WIRE_GATE, GATE_THRESHOLD_BYTE, value);
+        case GATE_ATTACK_POS: return setParameter(WIRE_GATE, GATE_ATTACK_BYTE, value);
+        case GATE_DECAY_POS: return setParameter(WIRE_GATE, GATE_DECAY_BYTE, value);
+        default: return Result::Unsupported;
+        }
+    }
+    return Result::Unsupported;
+#else
     TSharcCmd cmd = {};
     cmd.type = SHARC_LEGACY_PARAMETER;
     cmd.legacyParameter = {module, position, value};
     return enqueue(cmd);
+#endif
 }
 
 TSharcTask::Result TSharcTask::enqueue(TSharcCmd& cmd)
