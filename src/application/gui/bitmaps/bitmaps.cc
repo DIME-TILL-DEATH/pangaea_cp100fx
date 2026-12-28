@@ -227,18 +227,18 @@ void clear_string(uint8_t col, uint8_t pag, uint8_t font, uint8_t count)
 	}
 }
 
-void effect_icon(uint8_t col, uint8_t pag, uint8_t *adr, uint8_t curs)
+static void effect_icon_draw(uint8_t col, uint8_t pag, uint8_t *adr, uint8_t curs, uint8_t width)
 {
-	// 15x11 visible pixels in two 8-pixel pages. Remove three pixels
+	// 15x11 or 21x11 visible pixels in two 8-pixel pages. Remove three pixels
 	// at each corner (two from the outer row, one from the next row).
 	// Keep the existing 5x7 glyph positions, including character spacing.
-	for(uint8_t i = 0; i < 15; i++)
+	for(uint8_t i = 0; i < width; i++)
 	{
-		uint8_t edge = (i < 7) ? i : 14 - i;
+		uint8_t edge = (i < width / 2) ? i : width - 1 - i;
 		uint16_t shape = (edge == 0) ? 0x01fc : ((edge == 1) ? 0x03fe : 0x07ff);
 		uint16_t border = (edge == 0) ? shape : ((edge == 1) ? 0x0202 : 0x0401);
 		uint16_t glyph = 0;
-		if(i >= 2 && i < 14)
+		if(i >= 2 && i < width - 1)
 		{
 			uint8_t offset = i - 2;
 			uint32_t sym = (adr[offset / 6] - 32) * 6;
@@ -260,6 +260,23 @@ void effect_icon(uint8_t col, uint8_t pag, uint8_t *adr, uint8_t curs)
 		LCD_SetPageAddress(pag + 1);
 		LCD_WriteData(pixels >> 8);
 	}
+}
+
+void effect_icon_std(uint8_t col, uint8_t pag, uint8_t *adr, uint8_t curs)
+{
+	effect_icon_draw(col, pag, adr, curs, EFFECT_ICON_STD_WIDTH);
+}
+
+void effect_icon_big(uint8_t col, uint8_t pag, uint8_t *adr, uint8_t curs)
+{
+	effect_icon_draw(col, pag, adr, curs, EFFECT_ICON_BIG_WIDTH);
+}
+
+void effect_icon(uint8_t col, uint8_t pag, uint8_t *adr, uint8_t curs)
+{
+	// Existing DisplayTask API: immutable NUL-terminated 2/3-character label.
+	if(adr[2]) effect_icon_big(col, pag, adr, curs);
+	else effect_icon_std(col, pag, adr, curs);
 }
 
 void del_sec_ind(uint8_t col, uint8_t pag, uint32_t d)

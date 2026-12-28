@@ -10,6 +10,10 @@
 #include "nam_setters.h"
 #include "gate_setters.h"
 #include "guimodules.h"
+#include "chorus_setters.h"
+#include "flanger_setters.h"
+#include "reverb_setters.h"
+#include "bitmaps.h"
 
 uint8_t A2FullModulesMenu::selected = 0;
 
@@ -32,16 +36,28 @@ void A2FullModulesMenu::show(TShowMode)
 
 void A2FullModulesMenu::refresh()
 {
-    static const char* const names[] = {"GT", "NM", "IR"};
-    const uint8_t enabled[] = {uint8_t(currentPreset.paramData.switches.gate != 0),
-                               uint8_t(SharcTask->namEnabled()),
-                               uint8_t(currentPreset.paramData.switches.cab != 0)};
+    static const char* const names[modulesCount] = {"GT", "FX1", "NAM", "IR", "FX2", "RV"};
+    // FX1/FX2/RV currently show the legacy model's requested enable state,
+    // not an acknowledgement from the DSP (their audio modules are pending).
+    const uint8_t enabled[modulesCount] = {
+        uint8_t(currentPreset.paramData.switches.gate != 0),
+        uint8_t(currentPreset.paramData.switches.chorus != 0),
+        uint8_t(SharcTask->namEnabled()),
+        uint8_t(currentPreset.paramData.switches.cab != 0),
+        uint8_t(currentPreset.paramData.switches.flanger != 0),
+        uint8_t(currentPreset.paramData.switches.reverb != 0)
+    };
+    constexpr unsigned chainWidth = 3 * EFFECT_ICON_STD_WIDTH + 3 * EFFECT_ICON_BIG_WIDTH
+                                  + (modulesCount - 1) * EFFECT_ICON_GAP;
+    static_assert(chainWidth <= LCD_SCREEN_WIDTH, "Module icons exceed display width");
+    unsigned x = (LCD_SCREEN_WIDTH - chainWidth) / 2;
     for (unsigned i = 0; i < modulesCount; ++i) {
         const uint8_t state = (i == selected && blinkFlag) ? 2 : enabled[i];
         if (drawn[i] != state) {
-            DisplayTask->EffectIcon(2 + 18*i, 0, (uint8_t*)names[i], state);
+            DisplayTask->EffectIcon(x, 0, (uint8_t*)names[i], state);
             drawn[i] = state;
         }
+        x += (names[i][2] ? EFFECT_ICON_BIG_WIDTH : EFFECT_ICON_STD_WIDTH) + EFFECT_ICON_GAP;
     }
 
     // The timer is the existing UI_TASK event from TIM4. Its phase also
@@ -51,16 +67,33 @@ void A2FullModulesMenu::refresh()
     cpuSince = now;
     const int cpu = SharcTask->cpuPercent();
     if (cpu == drawnCpu) return;
-    drawnCpu = cpu;
-    char line[] = "CPU:     %";
-    if (cpu < 0) { line[7] = '-'; line[8] = '-'; }
-    else if (cpu >= 1000) { line[5] = '>'; line[6] = '9'; line[7] = '9'; line[8] = '9'; }
-    else {
-        if (cpu >= 100) line[6] = char('0' + cpu / 100);
-        if (cpu >= 10) line[7] = char('0' + cpu / 10 % 10);
-        line[8] = char('0' + cpu % 10);
+    char line[11] = "CPU: ";
+    unsigned length = 5;
+    if (cpu < 0) { line[length++] = '-'; line[length++] = '-'; }
+    else if (cpu >= 1000) {
+        line[length++] = '>';
+        line[length++] = '9';
+        line[length++] = '9';
+        line[length++] = '9';
+    } else {
+        if (cpu >= 100) line[length++] = char('0' + cpu / 100);
+        if (cpu >= 10) line[length++] = char('0' + cpu / 10 % 10);
+        line[length++] = char('0' + cpu % 10);
     }
-    DisplayTask->StringOut(2, 2, Font::fntSystem, Font::fnsNormal, line);
+    line[length++] = '%';
+    line[length] = '\0';
+
+    const unsigned cell = Font::symbolWidth(Font::fntSystem);
+    const unsigned previousLength = drawnCpu < 0 ? 8 :
+        (drawnCpu >= 1000 ? 10 : (drawnCpu >= 100 ? 9 : (drawnCpu >= 10 ? 8 : 7)));
+    // A longer centered string covers the old one; a shorter one needs
+    // the old area erased so no residual digits remain.
+    if (drawnCpu != -2 && previousLength > length)
+        DisplayTask->ClearString((LCD_SCREEN_WIDTH - previousLength * cell) / 2,
+                                 2, Font::fntSystem, previousLength);
+    drawnCpu = cpu;
+    DisplayTask->StringOut((LCD_SCREEN_WIDTH - length * cell) / 2,
+                           2, Font::fntSystem, Font::fnsNormal, line);
 }
 
 void A2FullModulesMenu::task() { refresh(); }
@@ -83,22 +116,40 @@ void A2FullModulesMenu::keyDown()
 {
     if (FileSystemTask->namBusy()) return;
     restartBlinking(0);
-    if (selected == 0) showChild(GuiModules::createGateMenu(this));
-    else if (selected == 1) showChild(new NamBrowserMenu(this));
-    else showChild(new CabBrowserMenu(this, 0));
+    switch (selected) {
+    case Gate: showChild(GuiModules::createGateMenu(this)); break;
+    case Fx1: showChild(GuiModules::createChorusMenu(this)); break;
+    case Nam: showChild(new NamBrowserMenu(this)); break;
+    case Ir: showChild(new CabBrowserMenu(this, 0)); break;
+    case Fx2: showChild(GuiModules::createFlangerMenu(this)); break;
+    case Reverb: showChild(GuiModules::createReverbMenu(this)); break;
+    }
 }
 
 void A2FullModulesMenu::encoderPressed()
 {
     if (FileSystemTask->namBusy()) return;
-    if (selected == 0) {
+    switch (selected) {
+    case Gate:
         gate_on_setter(!currentPreset.paramData.switches.gate);
-    } else if (selected == 1) {
+        break;
+    case Fx1:
+        chorus_on_setter(!currentPreset.paramData.switches.chorus);
+        break;
+    case Nam:
         if (!SharcTask->namLoaded()) { keyDown(); return; }
         nam_on_setter(!SharcTask->namEnabled());
-    } else {
+        break;
+    case Ir:
         if (!currentPreset.cab1NameSize) { keyDown(); return; }
         ir_on_setter(!currentPreset.paramData.switches.cab);
+        break;
+    case Fx2:
+        flanger_on_setter(!currentPreset.paramData.switches.flanger);
+        break;
+    case Reverb:
+        reverb_on_setter(!currentPreset.paramData.switches.reverb);
+        break;
     }
     restartBlinking(0);
     refresh();

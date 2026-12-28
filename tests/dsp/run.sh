@@ -2,6 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 sh test_image.sh
+python3 -B test_effect_icons.py
 dsp=${SHARC_SOURCE:-../../../cp100fx-SHARC/sharc-cces/source}
 mcu=../../src/application/dsp_control
 cmp "$dsp/control/wire.h" "$mcu/wire.h"

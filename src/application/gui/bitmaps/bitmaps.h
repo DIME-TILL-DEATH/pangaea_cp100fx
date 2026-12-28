@@ -32,7 +32,11 @@ void progress_bar(uint8_t col, uint8_t pag, uint32_t val);
 void clear_string(uint8_t col, uint8_t pag, uint8_t font, uint8_t count);
 void preset_ind(uint32_t val, bool filled = true);
 void checkbox(uint8_t x, uint8_t y, uint8_t val);
+enum { EFFECT_ICON_STD_WIDTH = 15, EFFECT_ICON_BIG_WIDTH = 21, EFFECT_ICON_GAP = 3 };
+// Existing entry point selects the size from the NUL-terminated label (2 or 3 chars).
 void effect_icon(uint8_t col, uint8_t pag, uint8_t *adr, uint8_t curs);
+void effect_icon_std(uint8_t col, uint8_t pag, uint8_t *adr, uint8_t curs);
+void effect_icon_big(uint8_t col, uint8_t pag, uint8_t *adr, uint8_t curs);
 void mode_ind(uint8_t val);
 void tap_ind(uint8_t cur);
 void fsw_ind(uint8_t num, uint8_t pressState, uint8_t holdState);
