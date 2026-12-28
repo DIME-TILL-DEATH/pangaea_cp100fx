@@ -35,7 +35,7 @@
 
 | Файл в src/application | Ответственность |
 |---|---|
-| [periphery/panel/layout.h](../src/application/periphery/panel/layout.h) | Контакты → логические клавиши. На DEV_BOARD PA0…3 дают Up, Down, Master (key2), System (key4). Для другого этапа отладки менять карту здесь |
+| [periphery/panel/layout.h](../src/application/periphery/panel/layout.h) | Контакты → логические клавиши. На DEV_BOARD PA0…3 дают Up, Down, Master (key2), System (key4). На главном экране DEV_BOARD key4 временно открывает NAM. Для другого этапа отладки менять карту здесь |
 | [periphery/panel/shift_register.cc](../src/application/periphery/panel/shift_register.cc) | USART2 и DMA для MONO/STEREO. Прерывание фиксирует слово, запускает следующий перенос. Задача забирает последнее завершённое слово один раз |
 | [periphery/panel/panel.cc](../src/application/periphery/panel/panel.cc) | init, readState, readStep и encoderIrq. Вращение по спаду с фильтром TIM9, очередь 16 шагов. Кнопка энкодера опрашивается независимо |
 | [input/user_input.h](../src/application/input/user_input.h) | TUserInputState.pressed задаёт активные контакты, fresh показывает обновлённые входы. Пропущенный кадр DMA не равен отпусканию. Controls фильтрует каждый контакт и измеряет длительность отдельно для каждого FS |

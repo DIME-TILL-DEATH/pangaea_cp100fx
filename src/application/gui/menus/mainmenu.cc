@@ -168,6 +168,13 @@ void MainMenu::key3()
 
 void MainMenu::key4()
 {
+#ifdef __DEV_BOARD__
+    // SB5 also reaches this handler from submenus that forward System.
+    if (currentMenu == this) {
+        keyDown();
+        return;
+    }
+#endif
 	currentMenu = this;
 
 	if(shownChildMenu) delete shownChildMenu;
