@@ -5,7 +5,8 @@
 namespace Nam {
 enum class Result : uint8_t {
     NoCard, NoDirectory, Empty, Selected, Reading, Sending, Checking,
-    Switching, Playing, FileError, Invalid, LinkError, DspError, Timeout
+    Switching, Playing, FileError, Invalid, LinkError, DspError, Timeout,
+    InvalidJson, NoFull, AmbiguousFull, NoMemory
 };
 
 struct Request {
@@ -25,9 +26,20 @@ Status exchange(const Request& request);
 
 class Source {
 public:
-    virtual uint32_t size() const = 0;
+    // A prepared source yields exactly one N2P1 stream, starting at its header.
+    virtual Result prepare(uint32_t& fileCrc) = 0;
     virtual bool read(uint8_t* dest, unsigned size) = 0;
+};
+
+class BinarySource : public Source {
+public:
+    Result prepare(uint32_t& fileCrc) override;
+    virtual uint32_t size() const = 0;
     virtual bool rewind() = 0;
+};
+
+class Progress {
+public:
     virtual void progress(Result state, unsigned percent) = 0;
 };
 
@@ -37,5 +49,5 @@ public:
 };
 
 // One producer, one bounded request in flight. Id zero is reserved.
-Result upload(Source& source, Link& link, uint16_t id);
+Result upload(Source& source, Link& link, uint16_t id, Progress& progress);
 }

@@ -40,9 +40,16 @@ int main()
     assert(screen.rows[3] == "Switching profile");
     menu.key2();
     assert(parent.master);
+    worker.view.json = true;
+    worker.view.timing = {17, 2001, 150};
     worker.view.state = Nam::Result::Playing;
     worker.busy = false;
     menu.task();
-    assert(screen.rows[3] == "Profile loaded");
+    assert(screen.rows[0] == "NAM loaded       [ms]");
+    assert(screen.rows[2] == "Prep   17 Send 2001 ");
+    assert(screen.rows[3] == "DSP   150 All  2168 ");
+    worker.view.json = false;
+    menu.refresh();
+    assert(screen.rows[0] == "BIN loaded       [ms]");
     puts("NAM menu, card detection, browsing, confirmation, progress and Master shortcut PASS");
 }

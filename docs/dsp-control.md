@@ -4,6 +4,8 @@
 
 ## Подготовка образа
 
+В CCES выбрать **Release** и нужную плату. После Clean и Build взять свежий `sharc-cces/Release/cp100fx_sharc.ldr`. В [.cproject](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/feature/dsp-module-framework/sharc-cces/.cproject) Release вызывает `elfloader -bspi -fbinary -HostWidth8` после линковки, по умолчанию использует внутреннюю SRAM и запускается без запечённой модели. Конфигурация SDRAM выполняет разрушающий тест внешней памяти DEV_BOARD через JTAG. Для неё шаг формирования LDR отсутствует. Один Release-образ для своей платы обслуживает и оригинальный NAM, и готовый N2P1.
+
 Владелец добавляет бинарные образы ADSP-21489 для **SPI Master Boot** в `src/application/`. Оба файла могут храниться одновременно. [Выбор образа](../src/application/periphery/dsp_image.h) зависит только от MODIFICATION. DEV_BOARD также определяет `__MONO_MOD__`, поэтому проверяется первым.
 
 | MODIFICATION | Файл LDR | SHARC | CLKIN и BICK | RESET / READY / CS | PDN / CS кодека |

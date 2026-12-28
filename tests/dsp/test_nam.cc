@@ -16,9 +16,9 @@ void cutNextFrame(int position);
 
 using Nam::Result;
 using Nam::Action;
-static const char* names[] = {"z.Full.N2P1", "dir.bin", "raw.nam", "A profile.bin", "hidden.bin"};
+static const char* names[] = {"z.Full.N2P1", "dir.bin", "zz.Raw.NaM", "A profile.bin", "hidden.bin"};
 static unsigned entries;
-static bool missing, failRead, changeMedia;
+static bool missing, failRead, changeMedia, failRescan;
 static std::vector<uint8_t> images[5];
 FRESULT f_opendir(DIR* dir, const char* path)
 {
@@ -51,8 +51,11 @@ FRESULT f_close(FIL*) { return FR_OK; }
 FRESULT f_lseek(FIL* f, unsigned pos) { f->pos = pos; ++f->pass; return FR_OK; }
 FRESULT f_read(FIL* f, void* dest, unsigned size, UINT* count)
 {
+    // Third seek starts the second conversion of the selected array.
+    if (failRescan && f->pass == 3 && f->pos > 15000) return FR_DISK_ERR;
     if (failRead && f->pass && f->pos > 1000) return FR_DISK_ERR;
-    assert(f->pos + size <= f->fsize);
+    size = std::min(size, f->fsize - f->pos);
+    ++ticks;
     std::memcpy(dest, images[f->file].data() + f->pos, size);
     if (changeMedia && f->pass && f->pos == NAM_CHUNK_BYTES)
         static_cast<uint8_t*>(dest)[0] ^= 1;
@@ -69,15 +72,22 @@ static void audioBlock()
 
 struct Bus : Nam::Link {
     unsigned sent = 0, retried = 0;
+    bool compare = false;
     bool corrupt = false, cut = false;
     Nam::Status namTransaction(const Nam::Request& r) override
     {
         ++sent;
+        ++ticks;
         // Run both the idle foreground and independent audio block boundary.
         for (unsigned i = 0; i < 32; ++i) control_poll();
         audioBlock();
         if (r.parameter == NAM_DATA) {
             const unsigned index = DspFrame::readU16LE(r.body + NAM_INDEX_OFFSET);
+            if (compare) {
+                unsigned start = index * NAM_CHUNK_BYTES;
+                unsigned n = std::min(unsigned(NAM_CHUNK_BYTES), NAM_IMAGE_BYTES - start);
+                assert(!std::memcmp(r.body + NAM_PAYLOAD_OFFSET, images[3].data() + start, n));
+            }
             if (index == 5 && corrupt) {
                 corrupt = false;
                 Nam::Request altered = r;
@@ -163,6 +173,34 @@ void testNam()
     assert(cp100fx_nam_audio_crc != oldCrc && test_hot_weight() != oldWeight);
     assert(cp100fx_get_master_volume() == 63);
     assert(cp100fx_nam_audio_state == CP100FX_NAM_ACTIVE);
+    auto binaryTime = library.view().timing;
+    assert(binaryTime.prepareMs && binaryTime.sendMs && binaryTime.dspMs && !library.view().json);
+    assert(run(Action::Next) == Result::Selected && library.view().json);
+    const auto previous = cp100fx_nam_audio_crc;
+    const auto sent = link.sent;
+    images[2] = readImage(std::getenv("NAM_LITE"));
+    assert(run(Action::Load) == Result::NoFull && link.sent == sent);
+    images[2].resize(64);
+    assert(run(Action::Load) == Result::InvalidJson && link.sent == sent);
+    images[2] = readImage(std::getenv("NAM_JSON"));
+    failRead = true;
+    assert(run(Action::Load) == Result::FileError && link.sent == sent);
+    failRead = false;
+    failRescan = true;
+    assert(run(Action::Load) == Result::FileError && link.sent > sent);
+    failRescan = false;
+    assert(previous == cp100fx_nam_audio_crc && cp100fx_nam_audio_state == CP100FX_NAM_ACTIVE);
+    link.compare = true;
+    for (auto path : {"NAM_JSON", "NAM_CONTAINER"}) {
+        images[2] = readImage(std::getenv(path));
+        ticks = UINT32_MAX - 100;
+        assert(run(Action::Load) == Result::Playing);
+        assert(oldCrc == cp100fx_nam_audio_crc && oldWeight == test_hot_weight());
+        auto timing = library.view().timing;
+        assert(timing.prepareMs && timing.sendMs && timing.dspMs);
+        assert(timing.totalMs() == ticks - (UINT32_MAX - 100));
+    }
+    std::puts("WaveNet and SlimmableContainer match every N2P1 byte, timing rollover PASS");
     library.unmount();
     assert(library.view().state == Result::NoCard);
     std::puts("SD catalog, N2P1, CRC retry, cut CS, bad addresses, two live activations and MASTER PASS");

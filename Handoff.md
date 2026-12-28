@@ -6,9 +6,9 @@
 **Связанный SHARC репозиторий:** [cp100fx-SHARC](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC)  
 **Основная интеграционная ветка:** `dev`
 
-## Автономный парсер оригинальных .nam
+## Оригинальные .nam и сравнение времени
 
-[Парсер C++11](docs/nam-json.md) в src/application/json проверен на хосте через sh tests/json/run.sh, в том числе с ASan и UBSan. Эталонные синтетические Full и Lite из WaveNet и SlimmableContainer совпали побайтно по float32. Подключения к прошивке нет. Проверка реальных профилей, strtod и ресурсов STM32 впереди. Порядок коэффициентов оставлен исходным.
+[Парсер C++11](docs/nam-json.md) в src/application/json проверен на хосте через sh tests/json/run.sh, в том числе с ASan и UBSan. Эталонные синтетические Full и Lite из WaveNet и SlimmableContainer совпали побайтно по float32. На DEV_BOARD и MONO поддержаны .nam, .n2p1 и .bin. STM32 формирует N2P1 на лету из A2-Full, на хосте проверены все байты. После загрузки сравнить Prep, Send, DSP и All в мс. Использовать Release LDR для своей платы. SPI и SHARC не менялись. Проверка реальных профилей, strtod, стека и heap STM32 впереди.
 
 ## Выбор NAM на приборе
 

@@ -1,6 +1,7 @@
 #ifdef __MONO_MOD__
 #include "nam_transfer.h"
 #include "frame.h"
+#include "../nam/crc32.h"
 
 namespace Nam {
 static uint16_t checksum(uint8_t address, uint8_t parameter, const uint8_t* body, unsigned count)
@@ -32,23 +33,13 @@ Status exchange(const Request& request)
     return reply;
 }
 
-static uint32_t extendCrc32(uint32_t crc, const uint8_t* data, unsigned size)
-{
-    while (size--) {
-        crc ^= *data++;
-        for (unsigned bit = 0; bit < 8; ++bit)
-            crc = (crc >> 1) ^ ((crc & 1u) ? 0xedb88320u : 0u);
-    }
-    return crc;
-}
-
-static Result inspect(Source& file, uint32_t& crc)
+Result BinarySource::prepare(uint32_t& crc)
 {
     constexpr uint32_t magic = 0x3150324eu; // N2P1
     constexpr unsigned headerSize = 28, versionOffset = 4, payloadSizeOffset = 20, crcOffset = 24;
-    if (file.size() != NAM_IMAGE_BYTES) return Result::Invalid;
+    if (size() != NAM_IMAGE_BYTES) return Result::Invalid;
     alignas(4) uint8_t data[512];
-    if (!file.read(data, headerSize)) return Result::FileError;
+    if (!read(data, headerSize)) return Result::FileError;
     if (DspFrame::readU32LE(data) != magic ||
         DspFrame::readU32LE(data + versionOffset) != 1 ||
         DspFrame::readU32LE(data + payloadSizeOffset) != NAM_IMAGE_BYTES - headerSize)
@@ -59,14 +50,14 @@ static Result inspect(Source& file, uint32_t& crc)
     unsigned remaining = NAM_IMAGE_BYTES - headerSize;
     while (remaining) {
         const unsigned n = remaining < sizeof data ? remaining : sizeof data;
-        if (!file.read(data, n)) return Result::FileError;
+        if (!read(data, n)) return Result::FileError;
         crc = extendCrc32(crc, data, n);
         payload = extendCrc32(payload, data, n);
         remaining -= n;
     }
     crc ^= UINT32_MAX;
     if ((payload ^ UINT32_MAX) != expected) return Result::Invalid;
-    return file.rewind() ? Result::Sending : Result::FileError;
+    return rewind() ? Result::Sending : Result::FileError;
 }
 
 class Transfer {
@@ -106,7 +97,7 @@ public:
     Transfer(Link& port, uint16_t sessionId, uint32_t checksum)
         : link(port), id(sessionId), crc(checksum) {}
 
-    Result run(Source& file)
+    Result run(Source& file, Progress& observer)
     {
         DspFrame::writeU16LE(request.body + NAM_ID_OFFSET, id);
         request.body[NAM_PROFILE_OFFSET] = NAM_PROFILE_FULL;
@@ -133,24 +124,25 @@ public:
                     return Result::LinkError;
                 }
             }
-            file.progress(Result::Sending, (index + 1) * 100 / NAM_CHUNKS);
+            observer.progress(Result::Sending, (index + 1) * 100 / NAM_CHUNKS);
         }
-        file.progress(Result::Checking, 100);
+        observer.progress(Result::Checking, 100);
         Result verified = finish(NAM_COMMIT, NAM_CHECKING, NAM_VERIFIED, Result::Switching);
         if (verified != Result::Switching) return verified;
-        file.progress(Result::Switching, 100);
+        observer.progress(Result::Switching, 100);
         return finish(NAM_ACTIVATE, NAM_SWITCHING, NAM_PLAYING, Result::Playing);
     }
 };
 
-Result upload(Source& source, Link& link, uint16_t id)
+Result upload(Source& source, Link& link, uint16_t id, Progress& observer)
 {
     if (!id) return Result::Invalid;
     uint32_t crc;
-    source.progress(Result::Reading, 0);
-    Result result = inspect(source, crc);
+    observer.progress(Result::Reading, 0);
+    Result result = source.prepare(crc);
     if (result != Result::Sending) return result;
-    return Transfer(link, id, crc).run(source);
+    observer.progress(Result::Sending, 0);
+    return Transfer(link, id, crc).run(source, observer);
 }
 }
 #endif

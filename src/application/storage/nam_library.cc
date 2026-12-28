@@ -1,26 +1,32 @@
 #ifdef __MONO_MOD__
 #include "nam_library.h"
-#include <initializer_list>
+#include "../nam/full_image.h"
 
 namespace Nam {
 static const char directory[] = "0:/NAM";
 static const char prefix[] = "0:/NAM/";
 
-static bool isProfile(const char* name)
+enum class Format { Unknown, Binary, Json };
+
+static bool matches(const char* text, const char* lower)
+{
+    while (*text && *lower) {
+        char c = *text++;
+        if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+        if (c != *lower++) return false;
+    }
+    return !*text && !*lower;
+}
+
+static Format format(const char* name)
 {
     const char* extension = nullptr;
     for (const char* c = name; *c; ++c)
         if (*c == '.') extension = c + 1;
-    if (!extension || extension == name + 1) return false;
-    for (const char* suffix : {"bin", "n2p1"}) {
-        const char* c = extension;
-        while (*suffix && (*c == *suffix || (*c >= 'A' && *c <= 'Z' && *c + ('a' - 'A') == *suffix))) {
-            ++c;
-            ++suffix;
-        }
-        if (!*c && !*suffix) return true;
-    }
-    return false;
+    if (!extension || extension == name + 1) return Format::Unknown;
+    if (matches(extension, "nam")) return Format::Json;
+    if (matches(extension, "bin") || matches(extension, "n2p1")) return Format::Binary;
+    return Format::Unknown;
 }
 
 View Library::view() const
@@ -31,10 +37,12 @@ View Library::view() const
     return snapshot;
 }
 
-void Library::publish(Result result)
+void Library::publish(Result result, Timing timing)
 {
     View next = {};
     next.state = result;
+    next.timing = timing;
+    next.json = format(selected) == Format::Json;
     for (unsigned i = 0; i + 1 < sizeof next.name && selected[i]; ++i) next.name[i] = selected[i];
     taskENTER_CRITICAL();
     display = next;
@@ -75,7 +83,7 @@ Result Library::browse(Action action)
     while (cardPresent() && (result = f_readdir(&dir, &info)) == FR_OK && info.fname[0]) {
         if (info.fattrib & (AM_DIR | AM_HID | AM_SYS)) continue;
         const char* name = *longName ? longName : info.fname;
-        if (!isProfile(name)) continue;
+        if (format(name) == Format::Unknown) continue;
         int order = kgp_sdk_libc::strcmp(name, selected);
         if (!order) found = true;
         if (action == Action::Open && found) break;
@@ -93,33 +101,71 @@ Result Library::browse(Action action)
     return selected[0] ? Result::Selected : Result::Empty;
 }
 
-class CardFile : public Source {
+// Keep FatFs and the RTOS clock outside the parser and the SPI protocol.
+class CardFile : public Json::Input {
     FIL file;
     Library& owner;
 public:
     explicit CardFile(Library& library) : owner(library) {}
     bool open(const char* path) { return f_open(&file, path, FA_READ) == FR_OK; }
     void close() { f_close(&file); }
-    uint32_t size() const override { return f_size(&file); }
-    bool read(uint8_t* dest, unsigned size) override
+    uint32_t size() const { return f_size(&file); }
+    int read(uint8_t* dest, unsigned size) override
     {
         UINT count = 0;
-        return owner.cardPresent() && f_read(&file, dest, size, &count) == FR_OK &&
-               count == size && owner.cardPresent();
+        if (!owner.cardPresent() || f_read(&file, dest, size, &count) != FR_OK ||
+            !owner.cardPresent()) return -1;
+        return int(count);
     }
-    bool rewind() override { return f_lseek(&file, 0) == FR_OK; }
-    void progress(Result state, unsigned percent) override { owner.progress(state, percent); }
+    bool seek(uint32_t offset) override
+    {
+        return owner.cardPresent() && offset <= size() && f_lseek(&file, offset) == FR_OK;
+    }
 };
 
-Result Library::load(Link& link)
+class CardImage : public BinarySource {
+    CardFile& file;
+public:
+    explicit CardImage(CardFile& source) : file(source) {}
+    uint32_t size() const override { return file.size(); }
+    bool read(uint8_t* dest, unsigned n) override { return file.read(dest, n) == int(n); }
+    bool rewind() override { return file.seek(0); }
+};
+
+class LoadProgress : public Progress {
+    Library& library;
+    Timing& times;
+    TickType_t started = xTaskGetTickCount();
+
+    uint32_t elapsed() const { return (xTaskGetTickCount() - started) * portTICK_PERIOD_MS; }
+public:
+    LoadProgress(Library& owner, Timing& timing) : library(owner), times(timing) {}
+    void progress(Result state, unsigned percent) override
+    {
+        if (state == Result::Sending && percent == 0) times.prepareMs = elapsed();
+        if (state == Result::Checking) times.sendMs = elapsed() - times.prepareMs;
+        library.progress(state, percent);
+    }
+    void finish() { times.dspMs = elapsed() - times.prepareMs - times.sendMs; }
+};
+
+Result Library::load(Link& link, Timing& timing)
 {
+    LoadProgress observer(*this, timing);
     char path[sizeof prefix + _MAX_LFN];
     kgp_sdk_libc::strcpy(path, prefix);
     kgp_sdk_libc::strcpy(path + sizeof prefix - 1, selected);
     CardFile file(*this);
     if (!file.open(path)) return Result::FileError;
     if (++generation == 0) ++generation;
-    const Result result = upload(file, link, generation);
+    Result result;
+    if (format(selected) == Format::Json) {
+        result = uploadFull(file, link, generation, observer);
+    } else {
+        CardImage image(file);
+        result = upload(image, link, generation, observer);
+    }
+    if (result == Result::Playing) observer.finish();
     file.close();
     return result;
 }
@@ -127,7 +173,11 @@ Result Library::load(Link& link)
 void Library::perform(Action action, Link& link)
 {
     if (!cardPresent()) { unmount(); return; }
-    if (action == Action::Load && selected[0]) publish(load(link));
+    if (action == Action::Load && selected[0]) {
+        Timing timing = {};
+        Result result = load(link, timing);
+        publish(result, timing);
+    }
     else publish(browse(action == Action::Load ? Action::Open : action));
 }
 }

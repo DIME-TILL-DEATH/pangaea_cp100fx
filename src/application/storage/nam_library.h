@@ -6,10 +6,16 @@
 
 namespace Nam {
 enum class Action { Open, Previous, Next, Load };
+struct Timing {
+    uint32_t prepareMs, sendMs, dspMs;
+    uint32_t totalMs() const { return prepareMs + sendMs + dspMs; }
+};
 struct View {
     Result state;
     unsigned percent;
     char name[41];
+    bool json;
+    Timing timing;
 };
 
 // Only FileSystemTask traverses FatFs. UI receives a short copy by value.
@@ -19,8 +25,8 @@ class Library {
     uint16_t generation = 0;
     volatile bool removed = true;
     Result browse(Action action);
-    Result load(Link& link);
-    void publish(Result result);
+    Result load(Link& link, Timing& timing);
+    void publish(Result result, Timing timing = {});
 public:
     View view() const;
     void progress(Result result, unsigned percent);
