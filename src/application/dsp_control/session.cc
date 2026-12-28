@@ -13,6 +13,7 @@ void Session::disconnect()
     CODEC_Service(false);
     online = false;
     phase = Phase::Offline;
+    irDirty = irKnown;
 }
 
 #ifdef __DEV_BOARD__
@@ -51,6 +52,14 @@ bool Session::failed(uint32_t now)
 
 void Session::write(const Parameter& command, uint32_t now)
 {
+    if (command.module == WIRE_IR) {
+        if (validate(command) != SubmitResult::Valid) return;
+        const unsigned bit = 1u << command.address;
+        irValues[command.address] = uint8_t(command.value);
+        irKnown |= bit;
+        irDirty |= bit;
+        return; // service owns the same frame transport, including reconnect
+    }
     requested.apply(command);
     // During startup and reconnect the Apply/Codec phases restore this snapshot.
     if (phase != Phase::Ready || !requested.differsFrom(sent)) return;
@@ -103,6 +112,15 @@ bool Session::service(bool ready, uint32_t now, uint8_t tap, Levels& levels)
         return false;
     case Phase::Ready:
         break;
+    }
+    if (online && irDirty) {
+        for (uint8_t p = IR_VOLUME; p <= IR_ENABLE; ++p) {
+            const unsigned bit = 1u << p;
+            if (!(irDirty & bit)) continue;
+            if (!writeParameter({WIRE_IR, p, Width::U8, irValues[p]})) return failed(now);
+            irDirty &= ~bit;
+            return false;
+        }
     }
     const Poll result = telemetry.poll(now, tap, levels);
     if (result == Poll::Error) return failed(now);

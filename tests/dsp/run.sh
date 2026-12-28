@@ -29,7 +29,7 @@ for target, scale in (("NAM_FIRST", 0.00031), ("NAM_SECOND", 0.00027), ("NAM_UNS
         stream.write(pack.encode_image(segments, rings, pack.MODEL_BASE))
 PYTHON
 flags="-O2 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all"
-for src in audio/audio audio/meters control/registers control/transport control/system_registers control/master_registers control/nam_registers dsp/dsp_chain dsp/nam_update ../tests/mock/nam_backend; do
+for src in audio/audio audio/meters control/registers control/transport control/system_registers control/master_registers control/nam_registers control/ir_registers dsp/dsp_chain modules/nam/nam_update modules/ir/ir ../tests/mock/nam_backend ../tests/mock/fira_backend; do
     "${CC:-cc}" -std=c99 $flags -Wno-unknown-pragmas -Ddm= -c "$dsp/$src.c" -o "$build/${src##*/}.o"
 done
 app=../../src/application
@@ -65,7 +65,7 @@ for defs in "-D__MONO_MOD__ -D__DEV_BOARD__" "-D__MONO_MOD__"; do
     done
     "${CXX:-c++}" -std=c++11 $flags $defs -I"$dsp" -I"$mcu" \
         -I"$build" -Icontrol_mock -I"$app/console" -I"$app" -I"$app/tasks" -I"$app/accessors" test_accessors.cc test_nam.cc \
-        -I../codec -isystem "$periphery" paired.cc "$mcu/nam_transfer.cc" "$app/nam/full_image.cc" "$mcu/frame.cc" "$mcu/parameters.cc" "$mcu/telemetry.cc" "$mcu/session.cc" \
+        -I../codec -isystem "$periphery" paired.cc "$mcu/nam_transfer.cc" "$mcu/bulk_transfer.cc" "$mcu/ir_transfer.cc" "$app/storage/ir_wav.cc" "$app/nam/full_image.cc" "$mcu/frame.cc" "$mcu/parameters.cc" "$mcu/telemetry.cc" "$mcu/session.cc" \
         "$build"/*.o -o "$build/test"
     "$build/test"
     "$build/test" dsp-first

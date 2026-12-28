@@ -16,6 +16,13 @@ struct Parameter {
 // MASTER.PARAMS is a snapshot of two independent controls, never a u16.
 inline SubmitResult validate(const Parameter& p)
 {
+    if (p.module == WIRE_IR) {
+        if (p.address != IR_VOLUME && p.address != IR_PAN && p.address != IR_ENABLE)
+            return SubmitResult::Unsupported;
+        if (p.width != Width::U8) return SubmitResult::WrongType;
+        return p.value <= (p.address == IR_ENABLE ? 1u : unsigned(IR_MAX))
+            ? SubmitResult::Valid : SubmitResult::OutOfRange;
+    }
     if (p.module != WIRE_MASTER || (p.address != WIRE_LEVEL && p.address != WIRE_EXPRESSION))
         return SubmitResult::Unsupported;
     if (p.width != Width::U8) return SubmitResult::WrongType;

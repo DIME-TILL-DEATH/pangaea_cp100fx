@@ -4,35 +4,6 @@
 #include "../nam/crc32.h"
 
 namespace Nam {
-static uint16_t checksum(uint8_t address, uint8_t parameter, const uint8_t* body, unsigned count)
-{
-    unsigned crc = wire_crc16_start(address, parameter);
-    while (count--) crc = wire_crc16_octet(crc, *body++);
-    return uint16_t(crc);
-}
-
-Status exchange(const Request& request)
-{
-    Status reply = {};
-    if (request.parameter != NAM_STATUS) {
-        const unsigned n = wire_length(WIRE_NAM, request.parameter);
-        if (!n || n > sizeof request.body ||
-            !DspFrame::write(WIRE_NAM, request.parameter, request.body, n)) return reply;
-    }
-    uint8_t data[NAM_STATUS_BYTES];
-    constexpr unsigned fields = NAM_STATUS_BYTES - NAM_CRC_BYTES;
-    if (!DspFrame::read(WIRE_NAM, NAM_STATUS, data, sizeof data) ||
-        checksum(WIRE_READ | WIRE_NAM, NAM_STATUS, data, fields) != DspFrame::readU16LE(data + fields))
-        return reply;
-    reply.id = DspFrame::readU16LE(data + NAM_ID_OFFSET);
-    reply.next = DspFrame::readU16LE(data + NAM_NEXT_OFFSET);
-    reply.crc = DspFrame::readU32LE(data + NAM_STATUS_CRC32_OFFSET);
-    reply.state = data[NAM_STATE_OFFSET];
-    reply.error = data[NAM_ERROR_OFFSET];
-    reply.valid = true;
-    return reply;
-}
-
 Result BinarySource::prepare(uint32_t& crc)
 {
     constexpr uint32_t magic = 0x3150324eu; // N2P1
@@ -70,12 +41,8 @@ class Transfer {
     bool send(uint8_t parameter)
     {
         request.parameter = parameter;
-        if (parameter != NAM_STATUS) {
-            const unsigned fields = wire_length(WIRE_NAM, parameter) - NAM_CRC_BYTES;
-            DspFrame::writeU16LE(request.body + fields,
-                checksum(WIRE_NAM, parameter, request.body, fields));
-        }
-        status = link.namTransaction(request);
+        if (!DspControl::sealBulk(request)) return false;
+        status = link.transaction(request);
         return status.valid && status.id == id && status.crc == crc;
     }
 

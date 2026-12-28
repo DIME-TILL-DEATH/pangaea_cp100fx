@@ -48,3 +48,5 @@ Build with `make -C src MODIFICATION=DEV_BOARD` or `make -C src MODIFICATION=MON
 The MCU sends the LDR once, waits for READY, reads DSP1 and writes MASTER/EXPRESSION 127/127 before starting the codec. A compatible DXE can subsequently replace the DSP program through CCES without resetting STM32. See [controls, startup and scope checks](docs/dsp-control.md).
 
 Run `sh tests/dsp/run.sh` with both repositories side by side and `sh tests/codec/run.sh`. The owner confirmed the DEV_BOARD bring-up stage on 2026-12-28 after the SPI handshake fix. Startup diagnostics are always enabled for DEV_BOARD; a startup failure prevents the main menu until MCU restart. Detailed NAM switching and MONO qualification remain separate checks.
+
+Feature branch: [IR 4096 browser and controls](docs/ir-browser.md), paired SHARC feature/ir-fira.

@@ -45,3 +45,5 @@ Do not start new DSP effects or broad refactoring unless explicitly requested. P
 - Do not claim a build, test, flash or hardware check was performed unless it actually was. Record exact commands and results where available.
 - When changing a shared STM32↔SHARC contract, link the matching SHARC source/docs and state what must be changed or verified on the other side.
 - Group related changes into a meaningful commit; do not create a commit for every small step.
+
+IR 4096 uses the same FileSystemTask → BulkLink → TSharcTask queue as NAM; no SPI in menu or audio ISR. See [IR browser](docs/ir-browser.md). Preserve legacy raw volume/pan bytes (center 63).

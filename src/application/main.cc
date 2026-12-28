@@ -55,6 +55,9 @@ int main(void)
     // Initialize CCM before any menu or task reads it. No preset file I/O.
     kgp_sdk_libc::memset(&currentPreset, 0, sizeof currentPreset);
     Preset::SetDefaultValues(&currentPreset);
+    currentPreset.paramData.cab1.volume = IR_MAX;
+    currentPreset.paramData.cab1.pan = IR_CENTER;
+    currentPreset.paramData.switches.cab = 0;
 #endif
 
 	HW_GpioInit();

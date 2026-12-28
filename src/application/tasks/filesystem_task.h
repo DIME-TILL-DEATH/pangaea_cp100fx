@@ -17,7 +17,10 @@ public:
 		rpFileLoaded,
 		rpFileInvalid,
 		rpFileSelected,
-		rpDirSelected
+		rpDirSelected,
+        rpIrLinkError,
+        rpIrDspError,
+        rpIrTimeout
 	} TResponseType;
 
 	typedef struct

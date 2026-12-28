@@ -10,6 +10,8 @@ class Session {
     uint32_t since = 0;
     MasterSettings requested = {MASTER_MAX, MASTER_MAX};
     MasterSettings sent = {};
+    uint8_t irValues[3] = {IR_MAX, IR_CENTER, 0};
+    unsigned irKnown = 0, irDirty = 0;
     void disconnect();
     bool failed(uint32_t now);
 public:

@@ -2,12 +2,15 @@
 #include "storage/nam_library.h"
 #include "parameters.h"
 #include "frame.h"
+#include "ir_transfer.h"
+#include "storage/ir_wav.h"
 #include <fstream>
 #include <iterator>
 #include <cstdio>
 extern "C" {
 #include "control/transport.h"
-#include "dsp/dsp_nam.h"
+#include "modules/nam/nam.h"
+#include "modules/ir/ir.h"
 #include "audio/audio.h"
 void nam_pipeline_memory_init();
 unsigned int test_hot_weight();
@@ -74,7 +77,7 @@ struct Bus : Nam::Link {
     unsigned sent = 0, retried = 0;
     bool compare = false;
     bool corrupt = false, cut = false;
-    Nam::Status namTransaction(const Nam::Request& r) override
+    Nam::Status transaction(const Nam::Request& r) override
     {
         ++sent;
         ++ticks;
@@ -201,6 +204,39 @@ void testNam()
         assert(timing.totalMs() == ticks - (UINT32_MAX - 100));
     }
     std::puts("WaveNet and SlimmableContainer match every N2P1 byte, timing rollover PASS");
+    // Same physical frame transport, with a separate IR object and live NAM.
+    struct IrBus : DspControl::BulkLink {
+        DspControl::BulkStatus transaction(const DspControl::BulkRequest& r) override {
+            for (unsigned i=0;i<32;++i) control_poll();
+            audioBlock();
+            return DspControl::exchangeBulk(r);
+        }
+    } irBus;
+    std::vector<uint8_t> wav(48,0);
+    std::memcpy(wav.data(),"RIFF",4);
+    DspFrame::writeU32LE(wav.data()+4,40);
+    std::memcpy(wav.data()+8,"WAVEfmt ",8);
+    DspFrame::writeU32LE(wav.data()+16,16);
+    DspFrame::writeU16LE(wav.data()+20,1);
+    DspFrame::writeU16LE(wav.data()+22,1);
+    DspFrame::writeU32LE(wav.data()+24,48000);
+    DspFrame::writeU32LE(wav.data()+28,144000);
+    DspFrame::writeU16LE(wav.data()+32,3);
+    DspFrame::writeU16LE(wav.data()+34,24);
+    std::memcpy(wav.data()+36,"data",4);
+    DspFrame::writeU32LE(wav.data()+40,3);
+    wav[46]=0x40; // +0.5
+    images[1]=wav;
+    FIL irFile={1,unsigned(wav.size()),0,0};
+    std::vector<uint8_t> pcm(IR_IMAGE_BYTES,0xff);
+    assert(Ir::readWav(irFile,pcm.data()));
+    assert(pcm[2]==0x40 && pcm[3]==0 && pcm.back()==0);
+    assert(Ir::upload(pcm.data(),pcm.size(),irBus,77)==Ir::Result::Playing);
+    assert(cp100fx_nam_audio_state==CP100FX_NAM_ACTIVE);
+    assert(DspControl::writeParameter({WIRE_IR,IR_PAN,DspControl::Width::U8,0}));
+    assert(DspControl::writeParameter({WIRE_IR,IR_ENABLE,DspControl::Width::U8,0}));
+    for(unsigned i=0;i<8;++i) audioBlock();
+    std::puts("PCM24 WAV and live NAM + IR transfer PASS");
     library.unmount();
     assert(library.view().state == Result::NoCard);
     std::puts("SD catalog, N2P1, CRC retry, cut CS, bad addresses, two live activations and MASTER PASS");

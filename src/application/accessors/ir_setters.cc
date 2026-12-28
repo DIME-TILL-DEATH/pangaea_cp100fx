@@ -75,19 +75,44 @@ TIrDesc IrDesc = {
 	.dummy = dummyDesc
 };
 
+#ifdef __MONO_MOD__
+static void paired_set(const TParamDescriptor& desc, uint8_t address, uint32_t value,
+                       uint8_t maximum, uint8_t& accepted)
+{
+    if (value <= maximum &&
+        SharcTask->setParameter(WIRE_IR, address, uint8_t(value)) == DspControl::SubmitResult::Queued)
+        accepted = uint8_t(value);
+    *static_cast<uint8_t*>(desc.ptr) = accepted;
+    console_printf("%s\r%02x\n", desc.handlerStr, accepted);
+}
+static uint8_t acceptedOn = 0, acceptedVolume = IR_MAX, acceptedPan = IR_CENTER;
+#endif
+
 void ir_on_setter(uint32_t value)
 {
-	default_param_setter(onParamDesc, value);
+	#ifdef __MONO_MOD__
+    paired_set(onParamDesc, IR_ENABLE, value, 1, acceptedOn);
+#else
+    default_param_setter(onParamDesc, value);
+#endif
 }
 
 void ir_volume1_setter(uint32_t value)
 {
-	default_param_setter(vol1ParamDesc, value);
+	#ifdef __MONO_MOD__
+    paired_set(vol1ParamDesc, IR_VOLUME, value, IR_MAX, acceptedVolume);
+#else
+    default_param_setter(vol1ParamDesc, value);
+#endif
 }
 
 void ir_pan1_setter(uint32_t value)
 {
-	default_param_setter(pan1ParamDesc, value);
+	#ifdef __MONO_MOD__
+    paired_set(pan1ParamDesc, IR_PAN, value, IR_MAX, acceptedPan);
+#else
+    default_param_setter(pan1ParamDesc, value);
+#endif
 }
 
 void ir_volume2_setter(uint32_t value)
@@ -102,6 +127,21 @@ void ir_pan2_setter(uint32_t value)
 
 void ir_cab_setter(uint32_t value)
 {
+#ifdef __MONO_MOD__
+    // FileSystemTask has already validated and activated the selected image.
+    if (value != 0) return;
+    const auto& name = FileSystemTask->Object().name;
+    kgp_sdk_libc::memcpy(currentPreset.cab1Data, tempCabBuffer, CAB_DATA_SIZE);
+    kgp_sdk_libc::memset(currentPreset.cab1Name, 0, CAB_NAME_STRING_SIZE);
+    const auto n = name.size() < CAB_NAME_STRING_SIZE - 1 ? name.size() : CAB_NAME_STRING_SIZE - 1;
+    kgp_sdk_libc::memcpy(currentPreset.cab1Name, name.c_str(), n);
+    currentPreset.cab1NameSize = n;
+    acceptedOn = 1;
+    currentPreset.paramData.switches.cab = 1;
+    ir_on_setter(1);
+    console_printf("ir 0 set\r%s\n", name.c_str());
+#else
+
 	uint8_t cabNum = value;
 
 	// file preselected in browser
@@ -139,10 +179,15 @@ void ir_cab_setter(uint32_t value)
 	}
 
 	console_printf("ir %d set\r%s\n", cabNum, currentObject.name.c_str());
+#endif
 }
 
 void ir_cab_restore(uint32_t value)
 {
+#ifdef __MONO_MOD__
+    (void)value; // browsing does not modify the playing IR
+#else
+
 	uint8_t cabNum = value;
 
 	if(cabNum == 0)
@@ -185,6 +230,7 @@ void ir_cab_restore(uint32_t value)
 	}
 
 	console_printf("ir %d restore\r\n", cabNum);
+#endif
 }
 
 void set_ir_handlers(TTranslator *translator)
@@ -194,6 +240,8 @@ void set_ir_handlers(TTranslator *translator)
 	translator->AddAccessorHandler("ir_v1", ir_volume1_setter);
 	translator->AddAccessorHandler("ir_p1", ir_pan1_setter);
 
+#ifndef __MONO_MOD__
 	translator->AddAccessorHandler("ir_v2", ir_volume2_setter);
 	translator->AddAccessorHandler("ir_p2", ir_pan2_setter);
+#endif
 }

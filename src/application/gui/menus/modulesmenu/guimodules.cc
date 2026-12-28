@@ -144,26 +144,7 @@ AbstractMenu* GuiModules::createAmpMenu(AbstractMenu* parentMenu)
 AbstractMenu* GuiModules::createIrMenu(AbstractMenu* parentMenu)
 {
 #ifdef __MONO_MOD__
-	if(System::cab_type == CAB_CONFIG_STEREO)
-	{
-		ParamListMenu* paramsMenu = new ParamListMenu(parentMenu, MENU_CABTYPE);
-
-		const uint8_t paramNum = 2;
-		BaseParam* params[paramNum];
-
-
-		params[0] = new SubmenuParam(BaseParam::GUI_PARAMETER_SUBMENU, "Cabinet 1", &GuiModules::createCab1Menu, paramsMenu);
-		params[1] = new SubmenuParam(BaseParam::GUI_PARAMETER_SUBMENU, "Cabinet 2", &GuiModules::createCab2Menu, paramsMenu);
-
-		paramsMenu->setParams(params, paramNum);
-		paramsMenu->setIcon(false, ICON_NONE);
-
-		return paramsMenu;
-	}
-	else
-	{
-		return GuiModules::createCab1Menu(parentMenu);
-	}
+    return GuiModules::createCab1Menu(parentMenu);
 #endif
 
 #ifdef __STEREO_MOD__
@@ -186,7 +167,11 @@ AbstractMenu* GuiModules::createCab1Menu(AbstractMenu* parentMenu)
 {
 	ParamListMenu* menu = new ParamListMenu(parentMenu, MENU_CABSIM);
 
-	const uint8_t paramNum = 4;
+	#ifdef __MONO_MOD__
+    const uint8_t paramNum = 5;
+#else
+    const uint8_t paramNum = 4;
+#endif
 	BaseParam* params[paramNum];
 
 	params[0] = new StringOutParam((const char*)currentPreset.cab1Name);
@@ -195,8 +180,8 @@ AbstractMenu* GuiModules::createCab1Menu(AbstractMenu* parentMenu)
 	params[1] = new SubmenuParam(BaseParam::GUI_PARAMETER_SUBMENU, "Browser", &GuiModules::createCab1BrowserMenu, menu);
 
 #ifdef __MONO_MOD__
-	if(System::cab_type == CAB_CONFIG_STEREO) params[2] = new BaseParam(BaseParam::GUI_PARAMETER_PAN, &IrDesc.pan1);
-	else params[2] = new BaseParam(BaseParam::GUI_PARAMETER_DUMMY, &IrDesc.dummy);
+	params[2] = new BaseParam(BaseParam::GUI_PARAMETER_PAN, &IrDesc.pan1);
+    params[4] = new StringListParam(&IrDesc.on, {"Off", "On"}, 4);
 #endif
 
 #ifdef __STEREO_MOD__

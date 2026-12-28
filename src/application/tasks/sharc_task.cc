@@ -18,16 +18,16 @@ TSharcTask::TSharcTask() :
 }
 
 #ifdef __MONO_MOD__
-Nam::Status TSharcTask::namTransaction(const Nam::Request& request)
+DspControl::BulkStatus TSharcTask::transaction(const DspControl::BulkRequest& request)
 {
-    if (!namReplies || !namReplies->IsCreated()) return {};
+    if (!bulkReplies || !bulkReplies->IsCreated()) return {};
     // Keep the 96-byte payload out of every scalar queue entry.
-    namRequest = request;
+    bulkRequest = request;
     TSharcCmd cmd = {};
-    cmd.type = SHARC_NAM;
+    cmd.type = SHARC_BULK;
     if (enqueue(cmd) != Result::Queued) return {};
-    Nam::Status result = {};
-    namReplies->Receive(&result, portMAX_DELAY);
+    DspControl::BulkStatus result = {};
+    bulkReplies->Receive(&result, portMAX_DELAY);
     return result;
 }
 
@@ -56,10 +56,10 @@ void TSharcTask::dispatch(const TSharcCmd& cmd)
     case SHARC_WRITE:
         session.write(cmd.parameter, xTaskGetTickCount() * portTICK_PERIOD_MS);
         break;
-    case SHARC_NAM: {
-        Nam::Status reply = {};
-        if (session.online) reply = Nam::exchange(namRequest);
-        namReplies->SendToBack(&reply, 0);
+    case SHARC_BULK: {
+        DspControl::BulkStatus reply = {};
+        if (session.online) reply = DspControl::exchangeBulk(bulkRequest);
+        bulkReplies->SendToBack(&reply, 0);
         break;
     }
     default:
@@ -72,7 +72,7 @@ void TSharcTask::Code()
 {
     queue = new TQueue(queueCapacity, sizeof(TSharcCmd));
 #ifdef __MONO_MOD__
-    namReplies = new TQueue(1, sizeof(Nam::Status));
+    bulkReplies = new TQueue(1, sizeof(DspControl::BulkStatus));
     extern EventGroupHandle_t startEventGroup;
     xEventGroupSync(startEventGroup, EVENT_BIT_SHARCTASK_STARTED, EVENT_ALL_TASK_STARTED, portMAX_DELAY);
 #endif
@@ -89,7 +89,7 @@ void TSharcTask::Code()
 #ifdef __DEV_BOARD__
     if (bootError) finishStartup(bootError);
     else if (!busReady) finishStartup("SPI init error");
-    else if (!namReplies || !namReplies->IsCreated()) finishStartup("NAM queue error");
+    else if (!bulkReplies || !bulkReplies->IsCreated()) finishStartup("DSP bulk queue error");
     const TickType_t startupSince = xTaskGetTickCount();
 #endif
     const TickType_t serviceInterval = pdMS_TO_TICKS(2) + 1;
@@ -186,6 +186,7 @@ TSharcTask::Result TSharcTask::submit(const DspControl::Parameter& parameter)
     cmd.parameter = parameter;
     return enqueue(cmd);
 #else
+    if (parameter.module != WIRE_MASTER) return Result::Unsupported;
     const auto address = parameter.address == WIRE_LEVEL
         ? DSP_ADDRESS_MASTER : DSP_ADDRESS_MASTER_VOLUME_CONTROL;
     return setParameter(address, uint8_t(parameter.value), 0);
@@ -204,7 +205,7 @@ TSharcTask::Result TSharcTask::enqueue(TSharcCmd& cmd)
 {
 #ifdef __MONO_MOD__
     // Legacy module IDs overlap the paired namespace. Never forward them by number.
-    if (cmd.type != SHARC_WRITE && cmd.type != SHARC_NAM) return Result::Unsupported;
+    if (cmd.type != SHARC_WRITE && cmd.type != SHARC_BULK) return Result::Unsupported;
 #endif
     if (!queue || !queue->IsCreated()) return Result::NotReady;
     TQueue::TQueueSendResult result;

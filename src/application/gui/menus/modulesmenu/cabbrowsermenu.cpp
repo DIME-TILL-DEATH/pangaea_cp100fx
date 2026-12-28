@@ -73,6 +73,10 @@ void CabBrowserMenu::keyUp()
 
 void CabBrowserMenu::encoderPressed()
 {
+#ifdef __MONO_MOD__
+    DisplayTask->Clear();
+    DisplayTask->StringOut(0, 1, Font::fntSystem, Font::fnsNormal, (uint8_t*)"IR: Loading");
+#endif
 	FileSystemTask->SendCommand(TFsBrowser::bcAction);
 
 	TFileSystemTask::TResponse browserResponse;
@@ -85,7 +89,22 @@ void CabBrowserMenu::encoderPressed()
 	}
 	else
 	{
-		refresh();
+#ifdef __MONO_MOD__
+        const char* error = nullptr;
+        switch(browserResponse.responseType) {
+        case TFileSystemTask::rpFileInvalid: error = "Invalid IR WAV"; break;
+        case TFileSystemTask::rpIrLinkError: error = "IR link error"; break;
+        case TFileSystemTask::rpIrDspError: error = "IR DSP error"; break;
+        case TFileSystemTask::rpIrTimeout: error = "IR timeout"; break;
+        default: break;
+        }
+        if (error) {
+            DisplayTask->Clear();
+            DisplayTask->StringOut(0, 1, Font::fntSystem, Font::fnsNormal, (uint8_t*)error);
+            UITask->Delay(1000);
+        }
+#endif
+        refresh();
 	}
 }
 
@@ -107,6 +126,10 @@ void CabBrowserMenu::encoderClockwise()
 
 void CabBrowserMenu::processBrowserResponse()
 {
+#ifdef __MONO_MOD__
+    (void)FileSystemTask->GetResponseBlocking(); // no upload while browsing
+#else
+
 	TFileSystemTask::TResponse browserResponse;
 	browserResponse = FileSystemTask->GetResponseBlocking();
 
@@ -162,6 +185,7 @@ void CabBrowserMenu::processBrowserResponse()
 
 		default: break;
 	}
+#endif
 }
 
 void CabBrowserMenu::refresh()

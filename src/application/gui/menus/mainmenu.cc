@@ -18,6 +18,7 @@
 #include "abstractmenu.h"
 #include "paramlistmenu.h"
 #include "cabnamemenu.h"
+#include "modulesmenu/guimodules.h"
 #include "attenuatormenu.h"
 #include "stereoinputmenu.h"
 #include "mastervolumemenu.h"
@@ -104,7 +105,11 @@ void MainMenu::keyUp()
 	{
 		if(shownChildMenu) delete shownChildMenu;
 
-		shownChildMenu = new CabNameMenu(this);
+		#ifdef __MONO_MOD__
+        shownChildMenu = GuiModules::createIrMenu(this);
+#else
+        shownChildMenu = new CabNameMenu(this);
+#endif
 		shownChildMenu->show();
 	}
 

@@ -15,7 +15,7 @@
 
 class TSharcTask: public TTask
 #ifdef __MONO_MOD__
-    , public Nam::Link
+    , public DspControl::BulkLink
 #endif
 {
 public:
@@ -30,7 +30,7 @@ public:
     const char* startupDetail() const { return bootDetail; }
 #endif
 #ifdef __MONO_MOD__
-    Nam::Status namTransaction(const Nam::Request& request) override;
+    DspControl::BulkStatus transaction(const DspControl::BulkRequest& request) override;
 #endif
 
     using Result = DspControl::SubmitResult;
@@ -55,7 +55,7 @@ private:
     typedef enum{
         SHARC_IDLE, SHARC_WRITE,
 #ifdef __MONO_MOD__
-        SHARC_NAM,
+        SHARC_BULK,
 #endif
         SHARC_LEGACY_PARAMETER,
         SHARC_SEND_PRIMARY_DATA,
@@ -103,8 +103,8 @@ private:
     void dispatch(const TSharcCmd& cmd);
 
     // FileSystemTask is the only producer and waits for the reply before reuse.
-    Nam::Request namRequest;
-    TQueue *namReplies{nullptr};
+    DspControl::BulkRequest bulkRequest;
+    TQueue *bulkReplies{nullptr};
 #endif
 
     Result enqueue(TSharcCmd& cmd);

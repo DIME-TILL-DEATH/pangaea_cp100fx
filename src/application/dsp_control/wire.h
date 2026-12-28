@@ -4,7 +4,7 @@
 /* Identical on both processors. Lengths count wire octets, never sizeof.
  * No C structure layout or SHARC word address is part of the ABI. */
 typedef enum {
-    WIRE_SYSTEM = 0, WIRE_MASTER = 1, WIRE_NAM = 2
+    WIRE_SYSTEM = 0, WIRE_MASTER = 1, WIRE_NAM = 2, WIRE_IR = 3
 } WireModule;
 
 #define WIRE_READ 0x80u
@@ -38,6 +38,21 @@ enum {
     NAM_STATUS_CRC32_OFFSET = 6, NAM_CRC_BYTES = 2,
     NAM_BEGIN_BYTES = 9, NAM_DATA_BYTES = NAM_PAYLOAD_OFFSET + NAM_CHUNK_BYTES + NAM_CRC_BYTES,
     NAM_COMMAND_BYTES = 4, NAM_STATUS_BYTES = 12
+};
+
+/* IR: one mono PCM24 LE image, zero padded to 4096 samples. Scalar controls
+ * keep legacy byte values. Bulk layout/CRC matches NAM, but states are independent. */
+enum WireIrParameter {
+    IR_VOLUME = 0, IR_PAN = 1, IR_ENABLE = 2,
+    IR_BEGIN = 0xf0, IR_DATA, IR_COMMIT, IR_ABORT, IR_STATUS, IR_ACTIVATE
+};
+enum WireIrState {
+    IR_IDLE, IR_RECEIVING, IR_VERIFIED, IR_SWITCHING, IR_PLAYING, IR_FAILED
+};
+enum WireIrError { IR_OK, IR_UNAVAILABLE, IR_BAD_IMAGE, IR_AUDIO_FAILED };
+enum {
+    IR_TAPS = 4096, IR_IMAGE_BYTES = IR_TAPS * 3, IR_CHUNKS = IR_IMAGE_BYTES / NAM_CHUNK_BYTES,
+    IR_PCM24 = 1, IR_MAX = 127, IR_CENTER = 63
 };
 
 static inline unsigned int wire_crc16_octet(unsigned int crc, unsigned int octet)
@@ -76,7 +91,10 @@ enum {
 
 static inline unsigned int wire_length(unsigned int address, unsigned int param)
 {
-    if (address == WIRE_NAM) {
+    if (address == WIRE_IR) {
+        if (param == IR_VOLUME || param == IR_PAN || param == IR_ENABLE) return 1;
+    }
+    if (address == WIRE_NAM || address == WIRE_IR) {
         switch (param) {
         case NAM_BEGIN: return NAM_BEGIN_BYTES;
         case NAM_DATA: return NAM_DATA_BYTES;
@@ -84,7 +102,7 @@ static inline unsigned int wire_length(unsigned int address, unsigned int param)
         default: return 0;
         }
     }
-    if (address == (WIRE_READ | WIRE_NAM) && param == NAM_STATUS) return NAM_STATUS_BYTES;
+    if ((address == (WIRE_READ | WIRE_NAM) || address == (WIRE_READ | WIRE_IR)) && param == NAM_STATUS) return NAM_STATUS_BYTES;
     if (address == (WIRE_READ | WIRE_SYSTEM)) {
         if (param == WIRE_INFO || param == WIRE_BUDGET) return 4;
         if (param == WIRE_LOAD) return LOAD_BYTES;

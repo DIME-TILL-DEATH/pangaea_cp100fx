@@ -5,7 +5,7 @@
 namespace DspControl {
 void MasterSettings::apply(const Parameter& command)
 {
-    if (validate(command) != SubmitResult::Valid) return;
+    if (command.module != WIRE_MASTER || validate(command) != SubmitResult::Valid) return;
     if (command.address == WIRE_LEVEL) level = command.value;
     else expression = command.value;
 }

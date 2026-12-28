@@ -6,6 +6,11 @@
 
 #include "filesystem_task.h"
 #include "ui_task.h"
+#ifdef __MONO_MOD__
+#include "sharc_task.h"
+#include "dsp_control/ir_transfer.h"
+#include "storage/ir_wav.h"
+#endif
 
 //------------------------------------------------------------------------
 
@@ -18,8 +23,19 @@ TFsBrowser::TFsBrowser()
 
 void TFsBrowser::Browse(const browse_command_t browse_command, fs_object_t& object)
 {
-	emb_string tmp;
-	switch(browse_command)
+    // An empty directory or removed card must never dereference the iterator.
+    if (fs_object_list.empty() && (browse_command == bcCurrent ||
+        browse_command == bcPrev || browse_command == bcNext ||
+        browse_command == bcLoadImp || browse_command == bcAction)) {
+        if (browse_command != bcCurrent) {
+            TFileSystemTask::TResponse response{};
+            response.responseType = TFileSystemTask::rpFileInvalid;
+            FileSystemTask->SendResponse(response);
+        }
+        return;
+    }
+    emb_string tmp;
+    switch(browse_command)
 	{
 		case bcFsMount:
 		{
@@ -75,7 +91,7 @@ void TFsBrowser::Browse(const browse_command_t browse_command, fs_object_t& obje
 				else
 				{
 					SelectDir(*curr_fs_object);
-					object = *curr_fs_object;
+                    if (!fs_object_list.empty()) object = *curr_fs_object;
 				}
 
 				TFileSystemTask::TResponse response;
@@ -87,7 +103,20 @@ void TFsBrowser::Browse(const browse_command_t browse_command, fs_object_t& obje
 			if(curr_fs_object->type==fotFile)
 			{
 				if(LoadImpulse(object))
-				{
+                {
+#ifdef __MONO_MOD__
+                    static uint16_t id;
+                    if (++id == 0) ++id;
+                    auto result = Ir::upload(tempCabBuffer, IR_IMAGE_BYTES, *SharcTask, id);
+                    if (result != Ir::Result::Playing) {
+                        response.responseType = result == Ir::Result::LinkError ? TFileSystemTask::rpIrLinkError :
+                            result == Ir::Result::Timeout ? TFileSystemTask::rpIrTimeout :
+                            result == Ir::Result::Invalid ? TFileSystemTask::rpFileInvalid :
+                            TFileSystemTask::rpIrDspError;
+                        FileSystemTask->SendResponse(response);
+                        break;
+                    }
+#endif
 					emb_string tmp = global_path;
 					tmp.resize(_MAX_LFN);
 					kgp_sdk_libc::memcpy(currentPreset.currentImpulsePath, tmp.c_str(), _MAX_LFN);
@@ -238,6 +267,13 @@ bool TFsBrowser::GetDataFromFile(uint8_t *buff, emb_string &err_msg)
 	f_getcwd((char*)buff, _MAX_LFN-1);
 	curr_fs_object->full_dir = emb_string((char*)buff);
 	global_path = emb_string((char*)buff);
+#ifdef __MONO_MOD__
+    kgp_sdk_libc::memset(buff, 0, CAB_DATA_SIZE * 2);
+    bool valid = Ir::readWav(f, buff);
+    if (f_close(&f) != FR_OK) valid = false;
+    err_msg = valid ? "read cab data OK" : "Invalid IR WAV";
+    return valid;
+#else
 
 	f_lseek(&f, 0);
 	//  read header and check as RIFF
@@ -316,6 +352,7 @@ bool TFsBrowser::GetDataFromFile(uint8_t *buff, emb_string &err_msg)
 	err_msg = "read cab data OK";
 
 	return true;
+#endif
 }
 
 //---------------------------------------------------------------
