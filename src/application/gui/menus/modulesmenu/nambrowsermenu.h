@@ -16,6 +16,7 @@ public:
 private:
     Nam::Result lastState = Nam::Result::NoCard;
     unsigned lastPercent = 0;
+    unsigned lastRevision = 0;
     bool wasBusy = false;
     bool hadCard = false;
 };

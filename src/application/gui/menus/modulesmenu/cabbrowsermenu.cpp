@@ -13,20 +13,15 @@
 #include "sharc_task.h"
 
 #ifdef __MONO_MOD__
-static void showIrError(TFileSystemTask::TResponseType type)
+static const char* irError(TFileSystemTask::TResponseType type)
 {
-    const char* error = nullptr;
     switch (type) {
-    case TFileSystemTask::rpFileInvalid: error = "Invalid IR WAV"; break;
-    case TFileSystemTask::rpIrLinkError: error = "IR link error"; break;
-    case TFileSystemTask::rpIrDspError: error = "IR DSP error"; break;
-    case TFileSystemTask::rpIrTimeout: error = "IR timeout"; break;
-    default: break;
+    case TFileSystemTask::rpFileInvalid: return "Invalid IR WAV";
+    case TFileSystemTask::rpIrLinkError: return "IR link error";
+    case TFileSystemTask::rpIrDspError: return "IR DSP error";
+    case TFileSystemTask::rpIrTimeout: return "IR timeout";
+    default: return nullptr;
     }
-    if (!error) return;
-    DisplayTask->Clear();
-    DisplayTask->StringOut(0, 1, Font::fntSystem, Font::fnsNormal, error);
-    UITask->Delay(1000);
 }
 #endif
 
@@ -112,7 +107,7 @@ void CabBrowserMenu::encoderPressed()
 	else
 	{
 #ifdef __MONO_MOD__
-        showIrError(browserResponse.responseType);
+        m_error = irError(browserResponse.responseType);
 #endif
         refresh();
 	}
@@ -139,15 +134,11 @@ void CabBrowserMenu::processBrowserResponse()
 #ifdef __MONO_MOD__
     const auto response = FileSystemTask->GetResponseBlocking();
     if (response.responseType == TFileSystemTask::rpFileLoaded) {
-        // Audition is already active. Restore normal volume after an invalid
-        // preview; leave the confirmed preset's PCM and enable byte intact.
+        // Audition is already active; keep the confirmed preset intact.
         SharcTask->setParameter(WIRE_IR, IR_VOLUME, uint8_t(currentPreset.paramData.cab1.volume));
         SharcTask->setParameter(WIRE_IR, IR_PAN, uint8_t(currentPreset.paramData.cab1.pan));
-    } else if (response.responseType == TFileSystemTask::rpFileInvalid) {
-        SharcTask->setParameter(WIRE_IR, IR_VOLUME, uint8_t(currentPreset.paramData.cab1.volume / 2));
-    } else {
-        showIrError(response.responseType);
     }
+    m_error = irError(response.responseType);
 #else
 
 	TFileSystemTask::TResponse browserResponse;
@@ -213,7 +204,10 @@ void CabBrowserMenu::refresh()
 	DisplayTask->Clear();
 	char dirNameBuf[32];
 	kgp_sdk_libc::memset(dirNameBuf, 0, 32);
-	kgp_sdk_libc::memcpy(dirNameBuf, FileSystemTask->Object().dir.c_str(), symbolsOnLine(Font::fntSystem));
+    const auto& directory = FileSystemTask->Object().dir;
+    const unsigned limit = symbolsOnLine(Font::fntSystem);
+    const unsigned count = directory.length() < limit ? directory.length() : limit;
+    kgp_sdk_libc::memcpy(dirNameBuf, directory.c_str(), count);
 
 	if(FileSystemTask->Object().dir.length() > symbolsOnLine(Font::fntSystem))
 	{
@@ -223,5 +217,10 @@ void CabBrowserMenu::refresh()
 	}
 
 	DisplayTask->StringOut(4, 0, Font::fntSystem, Font::fnsNormal, dirNameBuf);
-	DisplayTask->StringOut(4, 1, Font::fntSystem, Font::fnsNormal, (uint8_t*)FileSystemTask->Object().name.c_str());
+    DisplayTask->StringOut(4, 1, Font::fntSystem, Font::fnsNormal, (uint8_t*)FileSystemTask->Object().name.c_str());
+
+#ifdef __MONO_MOD__
+    if (m_error)
+        DisplayTask->StringOut(0, 3, Font::fntSystem, Font::fnsNormal, m_error);
+#endif
 }

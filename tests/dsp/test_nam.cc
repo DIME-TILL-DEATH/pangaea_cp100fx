@@ -23,25 +23,53 @@ static const char* names[] = {"z.Full.N2P1", "dir.bin", "zz.Raw.NaM", "A profile
 static unsigned entries;
 static bool missing, failRead, changeMedia, failRescan;
 static std::vector<uint8_t> images[5];
+static std::string lastOpened;
 FRESULT f_opendir(DIR* dir, const char* path)
 {
-    assert(!std::strcmp(path, "0:/NAM"));
     dir->index = 0;
-    return missing ? FR_NO_PATH : FR_OK;
+    const std::string p(path);
+    if (p == "0:/NAM") {
+        dir->depth = 0;
+        return missing ? FR_NO_PATH : FR_OK;
+    }
+    if (p == "0:/NAM/dir.bin") dir->depth = 1;
+    else if (p == "0:/NAM/dir.bin/empty") dir->depth = 2;
+    else if (p == "0:/NAM/dir.bin/nested") dir->depth = 3;
+    else return FR_NO_PATH;
+    return FR_OK;
 }
 FRESULT f_readdir(DIR* dir, FILINFO* info)
 {
-    if (dir->index == entries) { info->fname[0] = 0; return FR_OK; }
-    const unsigned i = dir->index++;
-    info->fattrib = i == 1 ? AM_DIR : i == 4 ? AM_HID : 0;
+    const char* name = nullptr;
+    unsigned attr = 0;
+    if (dir->depth == 0 && dir->index < entries) {
+        const unsigned i = dir->index;
+        name = names[i];
+        attr = i == 1 ? AM_DIR : i == 4 ? AM_HID : 0;
+    } else if (dir->depth == 1) {
+        if (dir->index == 0) { name = "nested"; attr = AM_DIR; }
+        if (dir->index == 1) { name = "empty"; attr = AM_DIR; }
+        if (dir->index == 2) { name = "ignore.txt"; }
+        if (dir->index == 3) { name = ".."; attr = AM_DIR; }
+    } else if (dir->depth == 3 && dir->index == 0) {
+        name = names[3];
+    }
+    if (!name) { info->fname[0] = 0; return FR_OK; }
+    ++dir->index;
+    info->fattrib = attr;
     std::strcpy(info->fname, "SHORT.BIN");
-    std::strcpy(info->lfname, names[i]);
+    std::strcpy(info->lfname, name);
     return FR_OK;
 }
 FRESULT f_closedir(DIR*) { return FR_OK; }
 FRESULT f_open(FIL* f, const char* path, unsigned mode)
 {
     assert(mode == FA_READ);
+    lastOpened = path;
+    if (lastOpened == "0:/NAM/dir.bin/nested/A profile.bin") {
+        *f = {3, unsigned(images[3].size()), 0, 0};
+        return FR_OK;
+    }
     for (unsigned i = 0; i < entries; ++i) {
         if (std::string("0:/NAM/") + names[i] == path) {
             *f = {i, unsigned(images[i].size()), 0, 0};
@@ -141,6 +169,25 @@ void testNam()
     assert(run(Action::Open) == Result::Empty);
     entries = 5;
     assert(run(Action::Open) == Result::Selected);
+    assert(library.view().folder && !std::strcmp(library.view().name, names[1]));
+    assert(run(Action::Previous) == Result::Selected && library.view().folder);
+    assert(run(Action::Load) == Result::Selected && !std::strcmp(library.view().name, ".."));
+    assert(!std::strcmp(library.view().directory, "//dir.bin"));
+    assert(run(Action::Next) == Result::Selected && !std::strcmp(library.view().name, "empty"));
+    assert(run(Action::Load) == Result::Selected && !std::strcmp(library.view().name, ".."));
+    assert(run(Action::Next) == Result::Selected && !std::strcmp(library.view().name, ".."));
+    assert(run(Action::Load) == Result::Selected && !std::strcmp(library.view().name, "empty"));
+    assert(run(Action::Next) == Result::Selected && !std::strcmp(library.view().name, "nested"));
+    assert(run(Action::Load) == Result::Selected && !std::strcmp(library.view().name, ".."));
+    assert(run(Action::Next) == Result::Selected && !library.view().folder);
+    assert(run(Action::Load) == Result::Invalid && !link.sent);
+    assert(lastOpened == "0:/NAM/dir.bin/nested/A profile.bin");
+    assert(run(Action::Previous) == Result::Selected && library.view().folder);
+    assert(run(Action::Load) == Result::Selected && !std::strcmp(library.view().name, "nested"));
+    assert(run(Action::Previous) == Result::Selected);
+    assert(run(Action::Previous) == Result::Selected && !std::strcmp(library.view().name, ".."));
+    assert(run(Action::Load) == Result::Selected && !std::strcmp(library.view().name, names[1]));
+    assert(run(Action::Next) == Result::Selected);
     assert(!std::strcmp(library.view().name, names[3]));
     assert(run(Action::Next) == Result::Selected && !std::strcmp(library.view().name, names[0]));
     assert(run(Action::Previous) == Result::Selected && !std::strcmp(library.view().name, names[3]));
@@ -189,8 +236,7 @@ void testNam()
     assert(cp100fx_nam_audio_crc != oldCrc && test_hot_weight() != oldWeight);
     assert(cp100fx_get_master_volume() == 63);
     assert(cp100fx_nam_audio_state == CP100FX_NAM_ACTIVE);
-    auto binaryTime = library.view().timing;
-    assert(binaryTime.prepareMs && binaryTime.sendMs && binaryTime.dspMs && !library.view().json);
+    assert(!library.view().json);
     assert(run(Action::Next) == Result::Selected && library.view().json);
     const auto previous = cp100fx_nam_audio_crc;
     const auto sent = link.sent;
@@ -212,11 +258,8 @@ void testNam()
         ticks = UINT32_MAX - 100;
         assert(run(Action::Load) == Result::Playing);
         assert(oldCrc == cp100fx_nam_audio_crc && oldWeight == test_hot_weight());
-        auto timing = library.view().timing;
-        assert(timing.prepareMs && timing.sendMs && timing.dspMs);
-        assert(timing.totalMs() == ticks - (UINT32_MAX - 100));
     }
-    std::puts("WaveNet and SlimmableContainer match every N2P1 byte, timing rollover PASS");
+    std::puts("WaveNet and SlimmableContainer match every N2P1 byte, PASS");
     // Same physical frame transport, with a separate IR object and live NAM.
     struct IrBus : DspControl::BulkLink {
         DspControl::BulkStatus transaction(const DspControl::BulkRequest& r) override {
@@ -242,6 +285,15 @@ void testNam()
     images[1]=wav;
     FIL irFile={1,unsigned(wav.size()),0,0};
     std::vector<uint8_t> pcm(IR_IMAGE_BYTES,0xff);
+    DspFrame::writeU32LE(images[1].data()+24,44100);
+    DspFrame::writeU32LE(images[1].data()+28,132300);
+    assert(!Ir::readWav(irFile,pcm.data()));
+    for (auto byte : pcm) assert(byte == 0xff);
+    DspFrame::writeU32LE(images[1].data()+24,96000);
+    DspFrame::writeU32LE(images[1].data()+28,288000);
+    assert(!Ir::readWav(irFile,pcm.data()));
+    for (auto byte : pcm) assert(byte == 0xff);
+    images[1] = wav;
     assert(Ir::readWav(irFile,pcm.data()));
     assert(pcm[2]==0x40 && pcm[3]==0 && pcm.back()==0);
     assert(Ir::upload(pcm.data(),pcm.size(),irBus,77)==Ir::Result::Playing);
@@ -250,7 +302,20 @@ void testNam()
     assert(DspControl::writeParameter({WIRE_IR,IR_ENABLE,DspControl::Width::U8,0}));
     for(unsigned i=0;i<8;++i) audioBlock();
     std::puts("PCM24 WAV and live NAM + IR transfer PASS");
+    // Re-enter a nested directory and load its valid image by absolute path.
+    for (unsigned i = 0; i < 3; ++i) assert(run(Action::Previous) == Result::Selected);
+    assert(library.view().folder && !std::strcmp(library.view().name, names[1]));
+    assert(run(Action::Load) == Result::Selected);
+    assert(run(Action::Next) == Result::Selected);
+    assert(run(Action::Next) == Result::Selected);
+    assert(run(Action::Load) == Result::Selected);
+    assert(run(Action::Next) == Result::Selected && !library.view().folder);
+    link.compare = false;
+    assert(run(Action::Load) == Result::Playing);
+    assert(lastOpened == "0:/NAM/dir.bin/nested/A profile.bin");
     library.unmount();
     assert(library.view().state == Result::NoCard);
+    library.mounted();
+    assert(run(Action::Open) == Result::Selected && !std::strcmp(library.view().directory, "/NAM"));
     std::puts("SD catalog, N2P1, CRC retry, cut CS, bad addresses, two live activations and MASTER PASS");
 }

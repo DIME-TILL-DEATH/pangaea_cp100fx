@@ -3,8 +3,20 @@
 #include "../nam/full_image.h"
 
 namespace Nam {
-static const char directory[] = "0:/NAM";
-static const char prefix[] = "0:/NAM/";
+static const char root[] = "0:/NAM";
+
+static bool parentEntry(const char* name)
+{
+    return name[0] == '.' && name[1] == '.' && !name[2];
+}
+
+// Match the IR browser: parent, directories, then files.
+static int compare(const char* a, bool aFolder, const char* b, bool bFolder)
+{
+    if (parentEntry(a) != parentEntry(b)) return parentEntry(a) ? -1 : 1;
+    if (aFolder != bFolder) return aFolder ? -1 : 1;
+    return kgp_sdk_libc::strcmp(a, b);
+}
 
 enum class Format { Unknown, Binary, Json };
 
@@ -37,13 +49,34 @@ View Library::view() const
     return snapshot;
 }
 
-void Library::publish(Result result, Timing timing)
+void Library::publish(Result result)
 {
     View next = {};
     next.state = result;
-    next.timing = timing;
-    next.json = format(selected) == Format::Json;
-    for (unsigned i = 0; i + 1 < sizeof next.name && selected[i]; ++i) next.name[i] = selected[i];
+    next.json = !folder && format(selected) == Format::Json;
+    next.folder = folder;
+    next.revision = ++revision;
+
+    for (unsigned i = 0; i + 1 < sizeof next.name && selected[i]; ++i)
+        next.name[i] = selected[i];
+
+    // Same collapsed directory display as the IR browser: slash depth + leaf.
+    const char* leaf = directory;
+    unsigned depth = 0;
+    for (const char* p = directory; *p; ++p) {
+        if (*p == '/') {
+            leaf = p + 1;
+            ++depth;
+        }
+    }
+
+    unsigned i = 0;
+    while (i < depth && i < sizeof next.directory - 1) next.directory[i++] = '/';
+    while (*leaf && i < sizeof next.directory - 1) next.directory[i++] = *leaf++;
+    if (*leaf || i < depth)
+        for (unsigned j = sizeof next.directory - 4; j < sizeof next.directory - 1; ++j)
+            next.directory[j] = '.';
+
     taskENTER_CRITICAL();
     display = next;
     taskEXIT_CRITICAL();
@@ -60,7 +93,9 @@ void Library::progress(Result result, unsigned percent)
 void Library::unmount()
 {
     cancelRead();
+    kgp_sdk_libc::strcpy(directory, root);
     selected[0] = 0;
+    folder = false;
     publish(Result::NoCard);
 }
 
@@ -70,35 +105,91 @@ Result Library::browse(Action action)
     DIR dir;
     FRESULT result = f_opendir(&dir, directory);
     if (result != FR_OK) {
-        selected[0] = 0;
         return result == FR_NO_PATH ? Result::NoDirectory : Result::FileError;
     }
+
     FILINFO info = {};
     char longName[_MAX_LFN + 1] = {};
     char candidate[_MAX_LFN + 1] = {};
     info.lfname = longName;
     info.lfsize = sizeof longName;
-    bool found = false;
+    bool found = false, candidateFolder = false;
     const bool backwards = action == Action::Previous;
-    while (cardPresent() && (result = f_readdir(&dir, &info)) == FR_OK && info.fname[0]) {
-        if (info.fattrib & (AM_DIR | AM_HID | AM_SYS)) continue;
-        const char* name = *longName ? longName : info.fname;
-        if (format(name) == Format::Unknown) continue;
-        int order = kgp_sdk_libc::strcmp(name, selected);
+
+    auto consider = [&](const char* name, bool isFolder) {
+        const int order = compare(name, isFolder, selected, folder);
         if (!order) found = true;
-        if (action == Action::Open && found) break;
+        if (action == Action::Open && found) return;
         if (action != Action::Open && selected[0] && (backwards ? order >= 0 : order <= 0))
-            continue;
-        int rank = kgp_sdk_libc::strcmp(name, candidate);
-        if (!candidate[0] || (backwards ? rank > 0 : rank < 0))
+            return;
+
+        const int rank = compare(name, isFolder, candidate, candidateFolder);
+        if (!candidate[0] || (backwards ? rank > 0 : rank < 0)) {
             kgp_sdk_libc::strcpy(candidate, name);
+            candidateFolder = isFolder;
+        }
+    };
+
+    // FatFs may omit dot entries. Always provide a way out of empty subfolders.
+    if (kgp_sdk_libc::strcmp(directory, root)) consider("..", true);
+    while (cardPresent() && !(action == Action::Open && found)) {
+        longName[0] = 0;
+        result = f_readdir(&dir, &info);
+        if (result != FR_OK || !info.fname[0]) break;
+        if (info.fattrib & (AM_HID | AM_SYS)) continue;
+
+        const char* name = *longName ? longName : info.fname;
+        if ((name[0] == '.' && !name[1]) || parentEntry(name)) continue;
+        const bool isFolder = (info.fattrib & AM_DIR) != 0;
+        if (!isFolder && format(name) == Format::Unknown) continue;
+        consider(name, isFolder);
     }
-    if (f_closedir(&dir) != FR_OK || result != FR_OK) return Result::FileError;
-    if (candidate[0] && !(action == Action::Open && found))
+
+    const FRESULT closed = f_closedir(&dir);
+    if (!cardPresent()) return Result::NoCard;
+    if (closed != FR_OK || result != FR_OK) return Result::FileError;
+
+    if (candidate[0] && !(action == Action::Open && found)) {
         kgp_sdk_libc::strcpy(selected, candidate);
-    else if (!found)
+        folder = candidateFolder;
+    } else if (!found) {
         selected[0] = 0;
+        folder = false;
+    }
+
     return selected[0] ? Result::Selected : Result::Empty;
+}
+
+Result Library::enter()
+{
+    char previous[_MAX_LFN + 1];
+    char previousSelection[_MAX_LFN + 1];
+    kgp_sdk_libc::strcpy(previous, directory);
+    kgp_sdk_libc::strcpy(previousSelection, selected);
+
+    if (parentEntry(selected)) {
+        if (!kgp_sdk_libc::strcmp(directory, root)) return Result::Selected;
+        unsigned end = kgp_sdk_libc::strlen(directory);
+        while (directory[end] != '/') --end;
+        kgp_sdk_libc::strcpy(selected, directory + end + 1);
+        directory[end] = 0;
+    } else {
+        const unsigned length = kgp_sdk_libc::strlen(directory);
+        const unsigned nameLength = kgp_sdk_libc::strlen(selected);
+        if (length + 1 + nameLength >= sizeof directory) return Result::FileError;
+        directory[length] = '/';
+        kgp_sdk_libc::strcpy(directory + length + 1, selected);
+        selected[0] = 0;
+    }
+
+    const Result result = browse(Action::Open);
+    if (result != Result::Selected && result != Result::Empty) {
+        kgp_sdk_libc::strcpy(directory, previous);
+        kgp_sdk_libc::strcpy(selected, previousSelection);
+        folder = true;
+    }
+
+    return result;
 }
 
 // Keep FatFs and the RTOS clock outside the parser and the SPI protocol.
@@ -134,30 +225,27 @@ public:
 
 class LoadProgress : public Progress {
     Library& library;
-    Timing& times;
-    TickType_t started = xTaskGetTickCount();
-
-    uint32_t elapsed() const { return (xTaskGetTickCount() - started) * portTICK_PERIOD_MS; }
 public:
-    LoadProgress(Library& owner, Timing& timing) : library(owner), times(timing) {}
+    explicit LoadProgress(Library& owner) : library(owner) {}
     void progress(Result state, unsigned percent) override
     {
-        if (state == Result::Sending && percent == 0) times.prepareMs = elapsed();
-        if (state == Result::Checking) times.sendMs = elapsed() - times.prepareMs;
         library.progress(state, percent);
     }
-    void finish() { times.dspMs = elapsed() - times.prepareMs - times.sendMs; }
 };
 
-Result Library::load(Link& link, Timing& timing)
+Result Library::load(Link& link)
 {
-    LoadProgress observer(*this, timing);
-    char path[sizeof prefix + _MAX_LFN];
-    kgp_sdk_libc::strcpy(path, prefix);
-    kgp_sdk_libc::strcpy(path + sizeof prefix - 1, selected);
+    LoadProgress observer(*this);
+    char path[sizeof directory + sizeof selected];
+    kgp_sdk_libc::strcpy(path, directory);
+    const unsigned length = kgp_sdk_libc::strlen(path);
+    path[length] = '/';
+    kgp_sdk_libc::strcpy(path + length + 1, selected);
+
     CardFile file(*this);
     if (!file.open(path)) return Result::FileError;
     if (++generation == 0) ++generation;
+
     Result result;
     if (format(selected) == Format::Json) {
         result = uploadFull(file, link, generation, observer);
@@ -165,7 +253,7 @@ Result Library::load(Link& link, Timing& timing)
         CardImage image(file);
         result = upload(image, link, generation, observer);
     }
-    if (result == Result::Playing) observer.finish();
+
     file.close();
     return result;
 }
@@ -173,12 +261,15 @@ Result Library::load(Link& link, Timing& timing)
 void Library::perform(Action action, Link& link)
 {
     if (!cardPresent()) { unmount(); return; }
-    if (action == Action::Load && selected[0]) {
-        Timing timing = {};
-        Result result = load(link, timing);
-        publish(result, timing);
-    }
-    else publish(browse(action == Action::Load ? Action::Open : action));
+
+    Result result;
+    if (action == Action::Load && selected[0])
+        result = folder ? enter() : load(link);
+    else
+        result = browse(action == Action::Load ? Action::Open : action);
+
+    if (!cardPresent()) unmount();
+    else publish(result);
 }
 }
 #endif

@@ -28,7 +28,7 @@ static const char* message(Nam::Result state)
     using Nam::Result;
     switch (state) {
     case Result::NoCard: return "MicroSD not ready";
-    case Result::NoDirectory: return "No /NAM directory";
+    case Result::NoDirectory: return "Directory not found";
     case Result::Empty: return "No NAM or N2P1 files";
     case Result::Selected: return "Press to load";
     case Result::Reading: return "Checking SD file";
@@ -57,30 +57,8 @@ void NamBrowserMenu::task()
 
     const Nam::View view = FileSystemTask->namView();
     if (present != hadCard || wasBusy != FileSystemTask->namBusy() ||
-        lastState != view.state || lastPercent != view.percent) refresh();
-}
-
-// Two 10-character columns on the 128-pixel display.
-static void timesRow(unsigned row, const char* left, uint32_t first, const char* right, uint32_t second)
-{
-    char line[21] = {};
-    for (unsigned column = 0; column < 2; ++column) {
-        char* field = line + 10 * column;
-        const char* label = column ? right : left;
-        uint32_t ms = column ? second : first;
-        for (unsigned i = 0; i < 10; ++i) field[i] = ' ';
-        for (unsigned i = 0; i < 4 && label[i]; ++i) field[i] = label[i];
-        if (ms > 99999) {
-            for (unsigned i = 4; i < 9; ++i) field[i] = '+';
-            continue;
-        }
-        unsigned end = 9;
-        do {
-            field[--end] = char('0' + ms % 10);
-            ms /= 10;
-        } while (ms);
-    }
-    DisplayTask->StringOut(0, row, Font::fntSystem, Font::fnsNormal, line);
+        lastState != view.state || lastPercent != view.percent ||
+        lastRevision != view.revision) refresh();
 }
 
 void NamBrowserMenu::refresh()
@@ -88,31 +66,30 @@ void NamBrowserMenu::refresh()
     const Nam::View view = FileSystemTask->namView();
     lastState = view.state;
     lastPercent = view.percent;
+    lastRevision = view.revision;
     wasBusy = FileSystemTask->namBusy();
     hadCard = TSDTestTask::sdInitState == 1;
+
     DisplayTask->Clear();
-    const bool loaded = hadCard && view.state == Nam::Result::Playing;
-    const char* title = view.json ? "/NAM  JSON" : "/NAM  BIN";
-    if (!view.name[0] || !hadCard) title = "/NAM";
-    if (loaded) title = view.json ? "NAM loaded       [ms]" : "BIN loaded       [ms]";
-    DisplayTask->StringOut(0, 0, Font::fntSystem, Font::fnsNormal, title);
+    DisplayTask->StringOut(0, 0, Font::fntSystem, Font::fnsNormal,
+                           hadCard && view.directory[0] ? view.directory : "/NAM");
     if (!hadCard) {
         DisplayTask->StringOut(0, 1, Font::fntSystem, Font::fnsNormal, message(Nam::Result::NoCard));
         return;
     }
+
     char first[21] = {};
     for (unsigned i = 0; i < 20; ++i) first[i] = view.name[i];
     DisplayTask->StringOut(0, 1, Font::fntSystem, Font::fnsNormal, first);
-    if (loaded) {
-        const auto& t = view.timing;
-        timesRow(2, "Prep", t.prepareMs, "Send", t.sendMs);
-        timesRow(3, "DSP", t.dspMs, "All", t.totalMs());
-        return;
-    }
     DisplayTask->StringOut(0, 2, Font::fntSystem, Font::fnsNormal, view.name + 20);
-    const char* status = view.json && view.state == Nam::Result::Reading
-                       ? "Preparing A2-Full" : message(view.state);
+
+    const char* status = message(view.state);
+    if (view.state == Nam::Result::Selected && view.folder)
+        status = "Press to open";
+    else if (view.json && view.state == Nam::Result::Reading)
+        status = "Preparing A2-Full";
     DisplayTask->StringOut(0, 3, Font::fntSystem, Font::fnsNormal, status);
+
     if (view.state == Nam::Result::Sending) {
         char progress[] = "   %";
         if (lastPercent == 100) progress[0] = '1';

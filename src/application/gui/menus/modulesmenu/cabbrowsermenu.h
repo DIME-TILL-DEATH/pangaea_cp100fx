@@ -20,6 +20,9 @@ public:
 
 private:
 	uint8_t m_cabNumber{0};
+#ifdef __MONO_MOD__
+    const char* m_error = nullptr;
+#endif
 
 	void processBrowserResponse();
 };

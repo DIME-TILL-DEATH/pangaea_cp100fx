@@ -40,6 +40,7 @@ Do not start new DSP effects or broad refactoring unless explicitly requested. P
 
 ## Engineering rules
 - Preserve project conventions and avoid unrelated formatting or refactoring.
+- Разделять содержимое методов и функций по логическим группам пустой строкой: подготовка состояния, проверки, операции и публикация результата. Не оставлять длинный сплошной блок инструкций.
 - Keep documentation synchronized with behavior changes, especially startup, pin/clock ownership, SPI framing, handshake and build variants.
 - Distinguish source-confirmed facts, calculated expectations, bench measurements and assumptions. Never present expected clock rates or untested behavior as measured/working.
 - Do not claim a build, test, flash or hardware check was performed unless it actually was. Record exact commands and results where available.

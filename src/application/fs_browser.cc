@@ -95,7 +95,7 @@ void TFsBrowser::Browse(const browse_command_t browse_command, fs_object_t& obje
 
 		case bcAction:
 		{
-			TFileSystemTask::TResponse response;
+			TFileSystemTask::TResponse response{};
 
 			if(curr_fs_object->type == fotDir)
 			{
@@ -111,7 +111,7 @@ void TFsBrowser::Browse(const browse_command_t browse_command, fs_object_t& obje
                     if (!fs_object_list.empty()) object = *curr_fs_object;
 				}
 
-				TFileSystemTask::TResponse response;
+				TFileSystemTask::TResponse response{};
 				response.responseType = TFileSystemTask::rpDirSelected;
 				FileSystemTask->SendResponse(response);
 				break;
@@ -150,6 +150,9 @@ void TFsBrowser::Browse(const browse_command_t browse_command, fs_object_t& obje
 				FileSystemTask->SendResponse(response);
 				break;
 			}
+            // Even an unknown entry must complete the waiting request.
+            response.responseType = TFileSystemTask::rpFileInvalid;
+            FileSystemTask->SendResponse(response);
 			break;
 		}
 
@@ -241,7 +244,7 @@ void TFsBrowser::SelectFile(const fs_object_t &fs_object)
 //----------------------------------------------------------------
 void TFsBrowser::ActionSelect(fs_object_t &object)
 {
-	TFileSystemTask::TResponse response;
+	TFileSystemTask::TResponse response{};
 
 	if(object.type == fotFile)
 	{
@@ -295,16 +298,27 @@ bool TFsBrowser::GetDataFromFile(uint8_t *buff, emb_string &err_msg)
 		return false;
 	}
 
-	f_getcwd((char*)buff, _MAX_LFN-1);
-	curr_fs_object->full_dir = emb_string((char*)buff);
-	global_path = emb_string((char*)buff);
+    char path[_MAX_LFN + 1] = {};
+    if (f_getcwd(path, sizeof path) != FR_OK) {
+        f_close(&f);
+        err_msg = "SD directory error";
+        return false;
+    }
+
 #ifdef __MONO_MOD__
-    kgp_sdk_libc::memset(buff, 0, CAB_DATA_SIZE * 2);
+    // Reject invalid headers before touching PCM or committing the path.
     bool valid = Ir::readWav(f, buff);
     if (f_close(&f) != FR_OK) valid = false;
+    if (valid) {
+        curr_fs_object->full_dir = emb_string(path);
+        global_path = emb_string(path);
+    }
+
     err_msg = valid ? "read cab data OK" : "Invalid IR WAV";
     return valid;
 #else
+    curr_fs_object->full_dir = emb_string(path);
+    global_path = emb_string(path);
 
 	f_lseek(&f, 0);
 	//  read header and check as RIFF
@@ -314,6 +328,7 @@ bool TFsBrowser::GetDataFromFile(uint8_t *buff, emb_string &err_msg)
 	if(kgp_sdk_libc::strcmp(header, "RIFF"))
 	{
 		err_msg = "unsupported format  (no RIFF headr)";
+		f_close(&f);
 		////rmsg(err_msg.c_str());
 		return false;
 	}
@@ -324,6 +339,7 @@ bool TFsBrowser::GetDataFromFile(uint8_t *buff, emb_string &err_msg)
 	if(chanal_count!=1)
 	{
 		err_msg = "unsupported format  (no MONO channel sets)";
+		f_close(&f);
 		////rmsg(err_msg.c_str());
 		return false;
 	}
@@ -334,6 +350,7 @@ bool TFsBrowser::GetDataFromFile(uint8_t *buff, emb_string &err_msg)
 	if(sample_rate != 48000)
 	{
 		err_msg = "unsupported format  (no 48000 sample rate sets)";
+		f_close(&f);
 		//rmsg(err_msg.c_str());
 		return false;
 	}
@@ -610,6 +627,7 @@ void TFsBrowser::UpdateDirList()
 //			if(fs_object_list.size() > maxDisaplyObjects) break;
 		}
 
+        f_closedir(&dir);
 		sort(fs_object_list.begin(), fs_object_list.end(), sort_fs_object());
 
 		//установка текущим объектом первого элемента директории в которую зашли
