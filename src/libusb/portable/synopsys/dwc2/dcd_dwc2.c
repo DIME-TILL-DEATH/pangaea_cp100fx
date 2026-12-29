@@ -40,6 +40,9 @@
 
 #include "device/dcd.h"
 #include "dwc2_common.h"
+#if CFG_TUSB_MCU == OPT_MCU_STM32F4
+#include "tusb.h"
+#endif
 
 #if TU_CHECK_MCU(OPT_MCU_GD32VF103)
   #define DWC2_EP_COUNT(_dwc2)   DWC2_EP_MAX
@@ -402,6 +405,24 @@ bool dcd_init(uint8_t rhport, const tusb_rhport_init_t* rh_init) {
   const bool is_dma = dma_device_enabled(dwc2);
   TU_ASSERT(dwc2_core_init(rhport, is_highspeed, is_dma));
 
+#if CFG_TUSB_MCU == OPT_MCU_STM32F4
+  // CP100FX: STM32F405 uses the older GCCFG layout (RM0090).
+  // PA9 is monitored by the board/task as GPIO, not by the OTG comparator.
+  // NOVBUSSENS is bit 21 here, not the newer VBDEN with opposite polarity.
+  const uint32_t vbus_sense = (1u << 18) | (1u << 19); // VBUSASEN / VBUSBSEN
+  const uint32_t no_vbus_sense = 1u << 21;
+  dwc2->stm32_gccfg = (dwc2->stm32_gccfg & ~vbus_sense) |
+                      STM32_GCCFG_PWRDWN | no_vbus_sense;
+
+  // Preserve the legacy ST driver's mode settling interval before writing
+  // device-mode registers or attaching. This runs in the USB task.
+  dcd_disconnect(rhport);
+  dwc2->gusbcfg = (dwc2->gusbcfg & ~GUSBCFG_FHMOD) | GUSBCFG_FDMOD;
+  tusb_time_delay_ms_api(50);
+  TU_VERIFY(!(dwc2->gintsts & GINTSTS_CMOD));
+  dcd_disconnect(rhport);
+#endif
+
   //------------- 7.1 Device Initialization -------------//
   // Set device max speed
   uint32_t dcfg = dwc2->dcfg & ~DCFG_DSPD_Msk;
@@ -422,11 +443,13 @@ bool dcd_init(uint8_t rhport, const tusb_rhport_init_t* rh_init) {
 
   dcd_disconnect(rhport);
 
+#if CFG_TUSB_MCU != OPT_MCU_STM32F4
   // Force device mode
   dwc2->gusbcfg = (dwc2->gusbcfg & ~GUSBCFG_FHMOD) | GUSBCFG_FDMOD;
 
-  // Clear A override, force B Valid
+  // Clear A override, force B Valid (newer DWC2 cores)
   dwc2->gotgctl = (dwc2->gotgctl & ~GOTGCTL_AVALOEN) | GOTGCTL_BVALOEN | GOTGCTL_BVALOVAL;
+#endif
 
   // Enable required interrupts
   dwc2->gintmsk |= GINTMSK_OTGINT | GINTMSK_USBSUSPM | GINTMSK_USBRST | GINTMSK_ENUMDNEM | GINTMSK_WUIM;

@@ -9,6 +9,8 @@ This directory contains a vendored device-only subset of [TinyUSB 0.18.0](https:
 - device/dcd.h: same selection for setup-event copy.
 - portable/synopsys/dwc2/dwc2_stm32.h: endpoint count and FIFO size fallback macros for older STM32F4 CMSIS in SDK_embedded, formerly in .c wrappers. On STM32F4, `dwc2_ahb_clock_hz()` reads `RCC_GetClocksFreq().HCLK_Frequency` through StdPeriph for turnaround and remote wakeup; SDK_embedded does not provide the CMSIS SystemCoreClock variable. No additional cached clock or SDK changes. The STM32F4 controller table is FS-only (rhport 0, OTG_FS_IRQn, four endpoint numbers, 1280 bytes FIFO). If the older CMSIS does not define USB_OTG_FS_PERIPH_BASE, fall back to the same 0x50000000 address used by the legacy ST USB library (RM0090). Never allow HS to occupy rhport 0 just because its CMSIS macro is present.
 
+- portable/synopsys/dwc2/dcd_dwc2.c: F405 uses GCCFG.NOVBUSSENS, not the newer GOTGCTL B-valid override. PA9 remains the application's cable-presence input. Force device mode and wait the legacy driver's 50 ms interval before device register configuration and attach.
+
 Firmware C++ includes [tinyusb_sdk.h](../application/usb/tinyusb_sdk.h), not raw tusb.h: this selects kgp_sdk_libc:: functions even when SDK and standard C declarations coexist. The C library and C descriptors use the normal C ABI; main.cc supplies SDK libc wrappers. No change to SDK_embedded required.
 
 Application code and configuration live in [application/usb](../application/usb) and [include/tusb_config.h](../include/tusb_config.h). USB task lifecycle remains in application/tasks. See [USB architecture and CDC API](../../docs/usb-audio.md).

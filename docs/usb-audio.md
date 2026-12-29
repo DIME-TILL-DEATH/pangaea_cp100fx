@@ -23,7 +23,7 @@ The existing UsbMenu selects one profile before attaching. Audio + Serial is a s
 | UAC2 capture | 4 | IN 82 | async ISO PCM16 stereo, max 196 B |
 | MSC (separate) | 0 | OUT 01 / IN 81 | BOT/SCSI, bulk 64 B |
 
-Audio streaming interfaces use alternate setting 0 (idle) and 1 (streaming). Current development VID/PIDs: FF00:0009 (composite) and FF00:000A (MSC); the distinct identities avoid stale host descriptor caches. They are NOT an assigned production VID/PID. Serial string comes from MCU UID.
+Audio streaming interfaces use alternate setting 0 (idle) and 1 (streaming). Current development VID/PIDs: FF00:0009 (composite) and FF00:000A (MSC); the distinct identities avoid stale host descriptor caches. They are NOT an assigned production VID/PID. Serial string comes from MCU UID. PangaeaApps main, PangaeaBackend/interfaces/usbinterface.cpp, discovers OS serial ports through QSerialPortInfo and already accepts FF00:0009 (also 0483:A24B and 0483:5740); no desktop application change is required for the identity. OS CDC driver binding and actual Console exchanges still require testing.
 
 ## Source ownership
 
@@ -58,3 +58,9 @@ The application should keep using console_printf (existing text/notification API
 ### Early DWC2 initialization fault
 
 If a HardFault occurs in check_dwc2() on the first GSNPSID read (offset 0x40), inspect the faulting instruction/address, SCB CFSR/HFSR/BFAR (BFAR only valid with BFARVALID), RCC AHB2ENR and AHB2RSTR bit 7, and the controller pointer (expected 0x50000000). GSNPSID normally has a supported Synopsys ID in its upper 16 bits. Do not bypass check_dwc2 to hide an invalid core address or clock. The exact SDK header definitions and register values on the target were not available when the FS-only mapping was introduced; hardware validation is required.
+
+### Enumeration on STM32F405
+
+The owner confirmed the previous HardFault disappeared and USB task reaches service, but macOS/Ubuntu do not show audio or a Pangaea Desktop serial device. The old ST library disabled hardware VBUS sensing (VBUS_SENSING_ENABLED was not defined), using GCCFG.NOVBUSSENS and a 50 ms mode-switch delay. TinyUSB's generic GOTGCTL override is not the F405 mechanism. The F4 DCD now enables the FS PHY, sets NOVBUSSENS (bit 21), clears hardware VBUS sensing bits 18/19, forces peripheral mode, waits 50 ms and checks CMOD before writing DCFG and attaching. Cable presence is still enforced through PA9 by the application; no change to the USB class descriptors or endpoint map. Target enumeration not yet confirmed.
+
+First check Ubuntu `lsusb -d ff00:0009` and `sudo dmesg -w` during attach. If present, check `ls /dev/ttyACM*` and `arecord -l`. If absent, debug OTG_FS_IRQHandler and tud_descriptor_device_cb; inspect GCCFG (0x50000038), GOTGCTL (0x50000000), GINTSTS (0x50000014) and DCTL (0x50000804). In particular GCCFG bits 16/21 must be set, GOTGCTL.BSESVLD must be valid, CMOD must be zero and DCTL.SDIS must be clear after attach. Do not diagnose CDC notification compatibility until enumeration is established.
