@@ -6,7 +6,7 @@
 #include "ff.h"
 
 namespace {
-Usb::Mode selected = Usb::Mode::AudioSerial;
+Usb::Mode selected = Usb::Mode::Serial;
 SemaphoreHandle_t wake;
 bool initialized;
 }
@@ -28,13 +28,13 @@ bool start(Mode value)
         // Acquire the legacy DataFlash (drive 1), not the NAM/IR microSD.
         if (!storage_begin_export()) return false;
         f_mount(nullptr, "1:", 0);
-    } else if (!serialInit()) {
+    } else if (value == Mode::Serial && !serialInit()) {
         return false;
     }
 
     storageReset();
     audioReset();
-    serialReset(value == Mode::AudioSerial);
+    serialReset(value == Mode::Serial);
     UsbHardware::init();
 
     const tusb_rhport_init_t init = {TUSB_ROLE_DEVICE, TUSB_SPEED_FULL};
@@ -47,7 +47,7 @@ bool start(Mode value)
     }
 
     initialized = true;
-    if (value == Mode::AudioSerial) installConsole();
+    if (value == Mode::Serial) installConsole();
     return true;
 }
 
@@ -58,10 +58,8 @@ void service()
     // Drain queued IRQ events without waiting inside TinyUSB. The event
     // semaphore wakes us promptly for ISO transfers even between RTOS ticks.
     tud_task_ext(0, false);
-    if (selected == Mode::AudioSerial) {
-        serialService();
-        audioService();
-    }
+    if (selected == Mode::Serial) serialService();
+    else if (selected == Mode::Audio) audioService();
 
     xSemaphoreTake(wake, 1);
 }
@@ -78,6 +76,11 @@ void stop()
     // MSC retains ownership until the legacy system-reset-on-unplug.
 }
 
+}
+
+extern "C" uint8_t usb_profile()
+{
+    return static_cast<uint8_t>(Usb::mode());
 }
 
 extern "C" bool usb_storage_mode()

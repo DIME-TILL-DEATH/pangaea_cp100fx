@@ -3,22 +3,39 @@
 #include <stdbool.h>
 #include <string.h>
 
-/* Two distinct USB product identities prevent host descriptor caching
+/* Three distinct USB product identities prevent host descriptor caching
  * across profiles. These are development PIDs under the legacy project
  * VID; production VID/PID assignment must be approved before release. */
 #ifndef CP_USB_VID
 #define CP_USB_VID 0xFF00
 #endif
+#ifndef CP_USB_PID_SERIAL
+#define CP_USB_PID_SERIAL 0x0009
+#endif
 #ifndef CP_USB_PID_AUDIO
-#define CP_USB_PID_AUDIO 0x0009
+#define CP_USB_PID_AUDIO 0x000B
 #endif
 #ifndef CP_USB_PID_STORAGE
 #define CP_USB_PID_STORAGE 0x000A
 #endif
 
-extern bool usb_storage_mode(void);
+extern uint8_t usb_profile(void);
 extern void usb_serial_number(char out[25]);
 
+static const tusb_desc_device_t serial_device = {
+    .bLength = sizeof(tusb_desc_device_t),
+    .bDescriptorType = TUSB_DESC_DEVICE,
+    .bcdUSB = 0x0200,
+    .bDeviceClass = TUSB_CLASS_MISC,
+    .bDeviceSubClass = MISC_SUBCLASS_COMMON,
+    .bDeviceProtocol = MISC_PROTOCOL_IAD,
+    .bMaxPacketSize0 = CFG_TUD_ENDPOINT0_SIZE,
+    .idVendor = CP_USB_VID,
+    .idProduct = CP_USB_PID_SERIAL,
+    .bcdDevice = 0x0101,
+    .iManufacturer = 1, .iProduct = 2, .iSerialNumber = 3,
+    .bNumConfigurations = 1
+};
 static const tusb_desc_device_t audio_device = {
     .bLength = sizeof(tusb_desc_device_t),
     .bDescriptorType = TUSB_DESC_DEVICE,
@@ -30,7 +47,7 @@ static const tusb_desc_device_t audio_device = {
     .idVendor = CP_USB_VID,
     .idProduct = CP_USB_PID_AUDIO,
     .bcdDevice = 0x0100,
-    .iManufacturer = 1, .iProduct = 2, .iSerialNumber = 3,
+    .iManufacturer = 1, .iProduct = 5, .iSerialNumber = 3,
     .bNumConfigurations = 1
 };
 static const tusb_desc_device_t storage_device = {
@@ -45,19 +62,13 @@ static const tusb_desc_device_t storage_device = {
     .bNumConfigurations = 1
 };
 
-/* CDC ACM: same functional descriptors as the TinyUSB template, but
- * zero notification endpoints. The class driver accepts this layout.
- * ACM control supports line coding/state and send break, as before. */
-#define CDC_NO_NOTIFICATION \
-    8, TUSB_DESC_INTERFACE_ASSOCIATION, CP_USB_CDC_CONTROL, 2, TUSB_CLASS_CDC, 2, 0, 0, \
-    9, TUSB_DESC_INTERFACE, CP_USB_CDC_CONTROL, 0, 0, TUSB_CLASS_CDC, 2, 0, 4, \
-    5, TUSB_DESC_CS_INTERFACE, 0, 0x20, 0x01, \
-    5, TUSB_DESC_CS_INTERFACE, 1, 0, CP_USB_CDC_DATA, \
-    4, TUSB_DESC_CS_INTERFACE, 2, 6, \
-    5, TUSB_DESC_CS_INTERFACE, 6, CP_USB_CDC_CONTROL, CP_USB_CDC_DATA, \
-    9, TUSB_DESC_INTERFACE, CP_USB_CDC_DATA, 0, 2, TUSB_CLASS_CDC_DATA, 0, 0, 0, \
-    7, TUSB_DESC_ENDPOINT, CP_USB_CDC_OUT, TUSB_XFER_BULK, 64, 0, 0, \
-    7, TUSB_DESC_ENDPOINT, CP_USB_CDC_IN, TUSB_XFER_BULK, 64, 0, 0
+// Use the upstream CDC ACM template including Interrupt IN notification.
+#define SERIAL_CONFIG_LEN (TUD_CONFIG_DESC_LEN + TUD_CDC_DESC_LEN)
+static const uint8_t serial_config[] = {
+    TUD_CONFIG_DESCRIPTOR(1, 2, 0, SERIAL_CONFIG_LEN, TUSB_DESC_CONFIG_ATT_SELF_POWERED, 100),
+    TUD_CDC_DESCRIPTOR(CP_USB_CDC_CONTROL, 4, CP_USB_CDC_NOTIFY_IN, CP_USB_CDC_NOTIFY_SIZE,
+                       CP_USB_CDC_OUT, CP_USB_CDC_IN, 64)
+};
 
 #define STEREO_CHANNELS (AUDIO_CHANNEL_CONFIG_FRONT_LEFT | AUDIO_CHANNEL_CONFIG_FRONT_RIGHT)
 #define ISO_ASYNC (TUSB_XFER_ISOCHRONOUS | TUSB_ISO_EP_ATT_ASYNCHRONOUS | TUSB_ISO_EP_ATT_DATA)
@@ -68,10 +79,9 @@ static const tusb_desc_device_t storage_device = {
     TUD_AUDIO_DESC_STD_AS_ISO_EP(ep, ISO_ASYNC, CP_USB_AUDIO_PACKET, 1), \
     TUD_AUDIO_DESC_CS_AS_ISO_EP(AUDIO_CS_AS_ISO_DATA_EP_ATT_NON_MAX_PACKETS_OK, 0, 0, 0)
 
-#define AUDIO_CONFIG_LEN (TUD_CONFIG_DESC_LEN + CP_USB_CDC_DESC_LEN + CP_USB_AUDIO_DESC_LEN)
+#define AUDIO_CONFIG_LEN (TUD_CONFIG_DESC_LEN + CP_USB_AUDIO_DESC_LEN)
 static const uint8_t audio_config[] = {
     TUD_CONFIG_DESCRIPTOR(1, CP_USB_INTERFACES, 0, AUDIO_CONFIG_LEN, TUSB_DESC_CONFIG_ATT_SELF_POWERED, 100),
-    CDC_NO_NOTIFICATION,
 
     TUD_AUDIO_DESC_IAD(CP_USB_AUDIO_CONTROL, 3, 5),
     TUD_AUDIO_DESC_STD_AC(CP_USB_AUDIO_CONTROL, 0, 5),
@@ -98,26 +108,38 @@ static const uint8_t storage_config[] = {
     TUD_CONFIG_DESCRIPTOR(1, 1, 0, TUD_CONFIG_DESC_LEN + TUD_MSC_DESC_LEN, TUSB_DESC_CONFIG_ATT_SELF_POWERED, 100),
     TUD_MSC_DESCRIPTOR(0, 6, CP_USB_MSC_OUT, CP_USB_MSC_IN, 64)
 };
+_Static_assert(CP_USB_CDC_DESC_LEN == TUD_CDC_DESC_LEN, "CDC template length");
+_Static_assert(sizeof serial_config == SERIAL_CONFIG_LEN, "CDC configuration length");
 _Static_assert(sizeof audio_config == AUDIO_CONFIG_LEN, "Audio configuration length");
 _Static_assert(sizeof storage_config == TUD_CONFIG_DESC_LEN + TUD_MSC_DESC_LEN, "MSC configuration length");
 _Static_assert(CP_USB_AUDIO_PACKET == 196, "48 kHz stereo PCM16 packet");
 
 uint8_t const* tud_descriptor_device_cb(void)
 {
-    return (uint8_t const*)(usb_storage_mode() ? &storage_device : &audio_device);
+    switch (usb_profile()) {
+    case CP_USB_MODE_SERIAL: return (uint8_t const*)&serial_device;
+    case CP_USB_MODE_STORAGE: return (uint8_t const*)&storage_device;
+    case CP_USB_MODE_AUDIO: return (uint8_t const*)&audio_device;
+    default: return NULL;
+    }
 }
 
 uint8_t const* tud_descriptor_configuration_cb(uint8_t index)
 {
     if (index != 0) return NULL;
-    return usb_storage_mode() ? storage_config : audio_config;
+    switch (usb_profile()) {
+    case CP_USB_MODE_SERIAL: return serial_config;
+    case CP_USB_MODE_STORAGE: return storage_config;
+    case CP_USB_MODE_AUDIO: return audio_config;
+    default: return NULL;
+    }
 }
 
 uint16_t const* tud_descriptor_string_cb(uint8_t index, uint16_t langid)
 {
     (void)langid;
     static uint16_t result[33];
-    static const char* const names[] = {NULL, "AMT Electronics", "CP100FX Audio + Serial", NULL,
+    static const char* const names[] = {NULL, "AMT Electronics", "CP100FX Serial", NULL,
                                       "CP100FX Serial", "CP100FX Audio", "CP100FX Storage",
                                       "CP100FX Playback", "CP100FX Capture"};
     char serial[25];

@@ -2,11 +2,13 @@
 #define __USB_TASK_H__
 
 #include "appdefs.h"
+#include "usb_layout.h"
 
 class TUsbTask : public TTask
 {
 public:
-    enum TMode { mCDC, mMSC }; // mCDC now Audio + Serial; preserve menu IDs
+    enum TMode { mCDC = CP_USB_MODE_SERIAL, mMSC = CP_USB_MODE_STORAGE,
+                 mAudio = CP_USB_MODE_AUDIO };
 
     bool start(TMode value);
     void requestStop() { stopRequested = true; }

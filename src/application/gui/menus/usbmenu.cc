@@ -6,7 +6,7 @@
 #include "../../usb/device.h"
 
 const uint8_t UsbMenu::strUsbMenu[][19];
-const uint8_t UsbMenu::strPositions[3];
+const uint8_t UsbMenu::strPositions[4];
 
 UsbMenu::UsbMenu(AbstractMenu* parent)
 {
@@ -23,10 +23,11 @@ void UsbMenu::show(TShowMode showMode)
 	autoconnectOn = true;
 
 	DisplayTask->Clear();
-	DisplayTask->StringOut(strPositions[0], 0, Font::fntSystem, Font::fnsNormal, &strUsbMenu[0][0]);
-	DisplayTask->StringOut(strPositions[1], 1, Font::fntSystem, Font::fnsNormal, &strUsbMenu[1][0]);
-	DisplayTask->StringOut(strPositions[2], 3, Font::fntSystem, Font::fnsNormal, &strUsbMenu[2][0]);
-	DisplayTask->ParamIndNum(strPositions[2] + 18*6, 3, m_countOff);
+	for(uint8_t i = 0; i < 3; ++i)
+		DisplayTask->StringOut(strPositions[i], i, Font::fntSystem, Font::fnsNormal, &strUsbMenu[i][0]);
+
+	DisplayTask->StringOut(strPositions[3], 3, Font::fntSystem, Font::fnsNormal, &strUsbMenu[3][0]);
+	DisplayTask->ParamIndNum(strPositions[3] + 18*6, 3, m_countOff/2);
 }
 
 void UsbMenu::task()
@@ -53,7 +54,7 @@ void UsbMenu::task()
 			if(m_countOff > 0)
 			{
 				m_countOff--;
-				DisplayTask->ParamIndNum(strPositions[2] + 18*6, 3, m_countOff/2);
+				DisplayTask->ParamIndNum(strPositions[3] + 18*6, 3, m_countOff/2);
 			}
 			else
 			{
@@ -63,7 +64,7 @@ void UsbMenu::task()
 	}
 	else
 	{
-		DisplayTask->ClearString(0, 3, Font::fntSystem, 22*6);
+		DisplayTask->ClearString(0, 3, Font::fntSystem, 21*6);
 	}
 }
 
@@ -86,11 +87,9 @@ void UsbMenu::encoderPressed()
 		}
 
 		case TUsbTask::mCDC:
+		case TUsbTask::mAudio:
 		{
-			DisplayTask->Clear();
-			DisplayTask->StringOut(6, 1, Font::fntSystem, Font::fnsNormal, (uint8_t*)"cp100fx connected as");
-			DisplayTask->StringOut(22, 2, Font::fntSystem, Font::fnsNormal, (uint8_t*)"audio + serial");
-
+			// Serial and audio leave the normal processor UI available.
 			currentMenu = topLevelMenu;
 			topLevelMenu->returnFromChildMenu(AbstractMenu::TReturnMode::KeepChild);
 
@@ -104,9 +103,11 @@ void UsbMenu::encoderClockwise()
 {
 	if(isConnected()) return;
 
-	if(m_parNum < 1) m_parNum++;
-
-	DisplayTask->StringOut(strPositions[0], 0, Font::fntSystem, Font::fnsNormal, &strUsbMenu[0][0]);
+	if(m_parNum < 2)
+	{
+		DisplayTask->StringOut(strPositions[m_parNum], m_parNum, Font::fntSystem, Font::fnsNormal, &strUsbMenu[m_parNum][0]);
+		++m_parNum;
+	}
 	restartBlinking(0);
 
 	autoconnectOn = false;
@@ -116,9 +117,11 @@ void UsbMenu::encoderCounterClockwise()
 {
 	if(isConnected()) return;
 
-	if(m_parNum > 0) m_parNum--;
-
-	DisplayTask->StringOut(strPositions[1], 1, Font::fntSystem, Font::fnsNormal, &strUsbMenu[1][0]);
+	if(m_parNum > 0)
+	{
+		DisplayTask->StringOut(strPositions[m_parNum], m_parNum, Font::fntSystem, Font::fnsNormal, &strUsbMenu[m_parNum][0]);
+		--m_parNum;
+	}
 	restartBlinking(0);
 
 	autoconnectOn = false;

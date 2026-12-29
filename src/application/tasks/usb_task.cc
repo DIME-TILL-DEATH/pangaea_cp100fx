@@ -8,6 +8,7 @@ TUsbTask* UsbTask = nullptr;
 bool TUsbTask::start(TMode value)
 {
     if (active_ || !Usb::cablePresent()) return false;
+    if (value != mCDC && value != mMSC && value != mAudio) return false;
 
     m_mode = value;
     stopRequested = false;
@@ -30,7 +31,7 @@ void TUsbTask::Code()
 
         const TMode requested = m_mode;
         if (!Usb::cablePresent() || stopRequested ||
-            !Usb::start(requested == mMSC ? Usb::Mode::Storage : Usb::Mode::AudioSerial)) {
+            !Usb::start(static_cast<Usb::Mode>(requested))) {
             active_ = false;
             continue;
         }

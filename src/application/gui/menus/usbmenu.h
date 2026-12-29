@@ -42,8 +42,8 @@ private:
 
 	bool autoconnectOn{true};
 
-	static constexpr uint8_t strUsbMenu[][19] = {"Audio + Serial", "Usb drive", "Autoconnect after:"};
-	static constexpr uint8_t strPositions[3] = {22, 36, 6};
+	static constexpr uint8_t strUsbMenu[][19] = {"Serial port", "Usb drive", "USB Audio", "Autoconnect after:"};
+	static constexpr uint8_t strPositions[4] = {30, 36, 37, 0};
 
 	bool startUsb();
 };
