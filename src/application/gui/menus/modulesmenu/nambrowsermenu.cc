@@ -52,7 +52,9 @@ static const char* message(Nam::Result state)
 void NamBrowserMenu::task()
 {
     const bool present = TSDTestTask::sdInitState == 1;
-    if (present && !hadCard) FileSystemTask->requestNam(Nam::Action::Open);
+    if (present && !hadCard)
+    	FileSystemTask->requestNam(Nam::Action::Open);
+
     const Nam::View view = FileSystemTask->namView();
     if (present != hadCard || wasBusy != FileSystemTask->namBusy() ||
         lastState != view.state || lastPercent != view.percent) refresh();
@@ -90,8 +92,8 @@ void NamBrowserMenu::refresh()
     hadCard = TSDTestTask::sdInitState == 1;
     DisplayTask->Clear();
     const bool loaded = hadCard && view.state == Nam::Result::Playing;
-    const char* title = view.json ? "/NAM  JSON    Up:Back" : "/NAM  BIN     Up:Back";
-    if (!view.name[0] || !hadCard) title = "/NAM          Up:Back";
+    const char* title = view.json ? "/NAM  JSON" : "/NAM  BIN";
+    if (!view.name[0] || !hadCard) title = "/NAM";
     if (loaded) title = view.json ? "NAM loaded       [ms]" : "BIN loaded       [ms]";
     DisplayTask->StringOut(0, 0, Font::fntSystem, Font::fnsNormal, title);
     if (!hadCard) {
