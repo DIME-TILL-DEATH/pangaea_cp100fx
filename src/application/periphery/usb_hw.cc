@@ -1,6 +1,5 @@
 #include "usb_hw.h"
-#include "appdefs.h"
-#include "tusb.h"
+#include "../usb/tinyusb_sdk.h"
 
 namespace UsbHardware {
 

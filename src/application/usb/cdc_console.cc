@@ -1,7 +1,6 @@
 #include "device.h"
-#include "appdefs.h"
+#include "tinyusb_sdk.h"
 #include "console_task.h"
-#include "tusb.h"
 #include "queue.h"
 
 namespace {

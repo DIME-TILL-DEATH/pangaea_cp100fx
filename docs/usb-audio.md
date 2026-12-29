@@ -4,12 +4,11 @@ Base: feature/ir-control (54d5a17). No changes to the paired SHARC firmware, SPI
 
 ## Stack and build
 
-TinyUSB 0.18.0 (86ad6e56c1700e85f1c5678607a762cfe3aa2f47), MIT, pinned Git submodule at third_party/tinyusb. No Cube/HAL migration. The existing SDK_embedded/FreeRTOS build compiles only the selected TinyUSB device, class and Synopsys DWC2 units via src/libusb. Initialize the submodule before building:
+TinyUSB 0.18.0 (86ad6e56c1700e85f1c5678607a762cfe3aa2f47), MIT, vendored device-only subset in [src/libusb](../src/libusb/README.md). No Cube/HAL migration, no submodule, no C-source include wrappers. The existing SDK_embedded/FreeRTOS build compiles the actual selected TinyUSB device, class and Synopsys DWC2 sources directly.
 
-    git submodule update --init third_party/tinyusb
     make -C src MODIFICATION=DEV_BOARD
 
-Clean as usual when changing firmware configurations. Host descriptor test: sh tests/usb/run.sh (requires initialized submodule and host C compiler).
+Use a clean build after the migration (old wrapper objects must not survive). Host descriptor and C++ compatibility tests: sh tests/usb/run.sh (host C and C++ compilers).
 
 ## Profiles
 
@@ -47,3 +46,11 @@ Audio streaming interfaces use alternate setting 0 (idle) and 1 (streaming). Cur
 5. Back up presets before MSC testing. Check capacity/read first, then file write/read-back, safe eject and cable removal. Verify reset/remount and no local writes during export. Do not format or write the only copy of preset data.
 
 Full target build, host OS compatibility, endpoint FIFO allocation and hardware streaming remain unverified. Next stage: connect an explicitly defined audio data path only after these USB tests succeed.
+
+## CDC API and SDK integration
+
+The application uses `usb/tinyusb_sdk.h` in C++ code; it includes appdefs.h and selects kgp_sdk_libc::memcpy/memset/strlen in the TinyUSB inline helpers. TinyUSB's own .c files and descriptors remain C, using the C ABI, with SDK libc wrappers supplied by main.cc (__KLIBC_WRAPS_IMPL__). The project does not patch the sibling SDK. See [local modifications](../src/libusb/README.md).
+
+The selected profile is passed from UsbMenu to TUsbTask::start. In TUsbTask::Code, Usb::start(AudioSerial) creates the CDC RX queue/feeder, resets buffers, configures OTG hardware and calls `tusb_init(0, &init)` (device, full speed). The CDC class is configured by CFG_TUD_CDC=1 and the descriptor of interfaces 0/1; no separate class initialization is required. After stack initialization, Usb::installConsole() registers the existing readline_io_t callbacks with ConsoleTask->SetIo and resumes ConsoleTask. Usb::service() calls tud_task_ext(0,false), serialService(), audioService(), then waits at most one tick on the event semaphore.
+
+The application should keep using console_printf (existing text/notification API). For raw nonblocking data, Usb::serialWrite(data, size) returns bytes accepted into the 2048-byte TX ring, not bytes delivered to the host. It may return a short count on overflow/disconnect. TUsbTask::SendDataCDC is the legacy void wrapper. In the USB task only, serialService checks tud_cdc_ready and tud_cdc_write_available, copies up to 64 bytes out of the ring, calls tud_cdc_write and advances tail by the returned byte count; tud_cdc_write_flush submits pending bytes. Console RX: tud_cdc_available/tud_cdc_read → RX queue → feeder → ConsoleTask->RxSend. Commands and setters unchanged. Do not call TinyUSB CDC functions from arbitrary UI/ISR tasks or block the USB task waiting for Console. tud_cdc_ready is configuration/suspend readiness, not proof the host application is reading; tud_cdc_connected additionally tests DTR. The current backend does not require DTR.

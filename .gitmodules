@@ -1,3 +1,0 @@
-[submodule "third_party/tinyusb"]
-	path = third_party/tinyusb
-	url = https://github.com/hathach/tinyusb.git

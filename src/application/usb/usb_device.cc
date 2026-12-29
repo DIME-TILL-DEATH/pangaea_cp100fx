@@ -1,6 +1,5 @@
 #include "device.h"
-#include "appdefs.h"
-#include "tusb.h"
+#include "tinyusb_sdk.h"
 #include "semphr.h"
 #include "../periphery/usb_hw.h"
 #include "storage.h"

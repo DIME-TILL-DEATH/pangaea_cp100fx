@@ -2,9 +2,7 @@ LIBNAME = libusb
 
 include $(SRC_DIR)/rules.mk
 
-TINYUSB_SRC = $(SRC_DIR)/../third_party/tinyusb/src
-
-CFLAGS += -I$(TINYUSB_SRC) \
+CFLAGS += -I$(SRC_DIR)/libusb \
     -I$(SRC_DIR)/include \
     -I$(STM32_PERIFERIAL_DRV_SRC_DIR) \
     -I$(STM32_CMSIS_COMMON_SRC_DIR) \

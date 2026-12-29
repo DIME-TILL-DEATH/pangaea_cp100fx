@@ -1,5 +1,5 @@
 #include "device.h"
-#include "tusb.h"
+#include "tinyusb_sdk.h"
 #include "usb_layout.h"
 
 namespace {

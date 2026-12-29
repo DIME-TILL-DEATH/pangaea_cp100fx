@@ -53,4 +53,4 @@ Feature branch: [IR 4096 browser and controls](docs/ir-browser.md), paired SHARC
 
 ## USB audio development branch
 
-See [USB stage 1](docs/usb-audio.md) for TinyUSB initialization, Audio + Serial / MSC profiles, source layout and bench checks. Initialize the pinned submodule with `git submodule update --init third_party/tinyusb` before building this branch.
+USB uses [TinyUSB](https://github.com/hathach/tinyusb) 0.18.0 (MIT), integrated in `src/libusb` with the CP100FX SDK compatibility layer. Its sources and local adaptations are tracked directly in this repository; no submodule initialization is needed. See [integration notes](src/libusb/README.md) and [USB stage 1](docs/usb-audio.md) for the profiles, CDC API and bench checks.

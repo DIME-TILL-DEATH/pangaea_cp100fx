@@ -1,8 +1,6 @@
-#include "appdefs.h"
+#include "tinyusb_sdk.h"
 #include "device.h"
 #include "storage.h"
-#include "tusb.h"
-#include <string.h>
 
 namespace {
 bool ejected;
@@ -49,10 +47,10 @@ int32_t transfer(uint8_t lun, uint32_t lba, uint32_t offset, uint8_t* data,
             result = storage_export_read(scratch, lba, 1);
             if (result == RES_OK) {
                 if (write) {
-                    memcpy(scratch + offset, data, n);
+                    kgp_sdk_libc::memcpy(scratch + offset, data, n);
                     result = storage_export_write(scratch, lba, 1);
                 } else {
-                    memcpy(data, scratch + offset, n);
+                    kgp_sdk_libc::memcpy(data, scratch + offset, n);
                 }
             }
         }
@@ -76,9 +74,9 @@ void storageReset() { ejected = false; }
 
 extern "C" void tud_msc_inquiry_cb(uint8_t, uint8_t vendor[8], uint8_t product[16], uint8_t rev[4])
 {
-    memcpy(vendor, "AMT     ", 8);
-    memcpy(product, "CP100FX Storage ", 16);
-    memcpy(rev, "1.00", 4);
+    kgp_sdk_libc::memcpy(vendor, "AMT     ", 8);
+    kgp_sdk_libc::memcpy(product, "CP100FX Storage ", 16);
+    kgp_sdk_libc::memcpy(rev, "1.00", 4);
 }
 
 extern "C" uint8_t tud_msc_get_maxlun_cb()

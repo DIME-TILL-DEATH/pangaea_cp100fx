@@ -1,8 +1,8 @@
 # Handoff — feature/usb-audio
 
 - Base: feature/ir-control at 54d5a17 (includes nested NAM browser and invalid IR fixes). SHARC pair unchanged: feature/ir-fira.
-- TinyUSB 0.18.0 pinned submodule. Existing USB selection menu: Audio + Serial (CDC without notification + UAC2) or Usb drive (exclusive DataFlash MSC).
+- TinyUSB 0.18.0 vendored directly in src/libusb; SDK C++ libc adapter and older CMSIS capacity definitions retained. Existing USB selection menu: Audio + Serial (CDC without notification + UAC2) or Usb drive (exclusive DataFlash MSC).
 - LegacyModulesMenu restored from main preset screen; SB4 Down, SB5 Up unchanged. A2FullModulesMenu retained in source.
 - USB audio synthetic stereo PCM16/48 kHz capture, playback sink and fixed feedback. No I2S/DSP audio integration.
 - Existing Console API and preset storage backend retained; MSC local storage access blocked until reset.
-- Build with initialized submodule and sibling SDK_embedded. Target build and enumeration not verified in the development environment. See [USB stage 1](docs/usb-audio.md) for checks. Do not start I2S work before approval.
+- Build with sibling SDK_embedded, no submodule. Owner reported ambiguous memset/memcpy/strlen in TinyUSB headers; patched explicit SDK selection for C++ and application MSC copies. Target rebuild and enumeration still required. See [USB stage 1](docs/usb-audio.md) for checks. Do not start I2S work before approval.
