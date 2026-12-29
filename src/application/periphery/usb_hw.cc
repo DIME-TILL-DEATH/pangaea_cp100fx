@@ -8,8 +8,12 @@ void init()
     RCC_AHB1PeriphClockCmd(RCC_AHB1Periph_GPIOA, ENABLE);
     RCC_APB2PeriphClockCmd(RCC_APB2Periph_SYSCFG, ENABLE);
     RCC_AHB2PeriphClockCmd(RCC_AHB2Periph_OTG_FS, ENABLE);
+    // Complete the clock enable before touching the peripheral/reset.
+    (void)RCC->AHB2ENR;
     RCC_AHB2PeriphResetCmd(RCC_AHB2Periph_OTG_FS, ENABLE);
     RCC_AHB2PeriphResetCmd(RCC_AHB2Periph_OTG_FS, DISABLE);
+    (void)RCC->AHB2RSTR;
+    __DSB();
 
     GPIO_InitTypeDef gpio;
     GPIO_StructInit(&gpio);

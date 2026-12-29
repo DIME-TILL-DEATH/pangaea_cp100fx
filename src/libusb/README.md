@@ -7,7 +7,7 @@ This directory contains a vendored device-only subset of [TinyUSB 0.18.0](https:
 - common/tusb_common.h: TU_CP_LIBC(name) selection for tu_memclr, tu_memset_s, tu_memcpy_s. Defaults to C ABI (global qualified in C++).
 - class/cdc/cdc_device.h: same selection for tud_cdc_n_write_str.
 - device/dcd.h: same selection for setup-event copy.
-- portable/synopsys/dwc2/dwc2_stm32.h: endpoint count and FIFO size fallback macros for older STM32F4 CMSIS in SDK_embedded, formerly in .c wrappers. On STM32F4, `dwc2_ahb_clock_hz()` reads `RCC_GetClocksFreq().HCLK_Frequency` through StdPeriph for turnaround and remote wakeup; SDK_embedded does not provide the CMSIS SystemCoreClock variable. No additional cached clock or SDK changes.
+- portable/synopsys/dwc2/dwc2_stm32.h: endpoint count and FIFO size fallback macros for older STM32F4 CMSIS in SDK_embedded, formerly in .c wrappers. On STM32F4, `dwc2_ahb_clock_hz()` reads `RCC_GetClocksFreq().HCLK_Frequency` through StdPeriph for turnaround and remote wakeup; SDK_embedded does not provide the CMSIS SystemCoreClock variable. No additional cached clock or SDK changes. The STM32F4 controller table is FS-only (rhport 0, OTG_FS_IRQn, four endpoint numbers, 1280 bytes FIFO). If the older CMSIS does not define USB_OTG_FS_PERIPH_BASE, fall back to the same 0x50000000 address used by the legacy ST USB library (RM0090). Never allow HS to occupy rhport 0 just because its CMSIS macro is present.
 
 Firmware C++ includes [tinyusb_sdk.h](../application/usb/tinyusb_sdk.h), not raw tusb.h: this selects kgp_sdk_libc:: functions even when SDK and standard C declarations coexist. The C library and C descriptors use the normal C ABI; main.cc supplies SDK libc wrappers. No change to SDK_embedded required.
 

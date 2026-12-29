@@ -49,6 +49,12 @@ extern "C" {
 #elif CFG_TUSB_MCU == OPT_MCU_STM32F4
   #include "stm32f4xx.h"
   #include "stm32f4xx_rcc.h"
+  // CP100FX uses only OTG FS. Older SDK headers need not expose the
+  // modern CMSIS base macro (legacy ST USB library used FS_BASE_ADDR).
+  // RM0090: OTG FS = 0x50000000 on AHB2; HS = 0x40040000 on AHB1.
+  #ifndef USB_OTG_FS_PERIPH_BASE
+    #define USB_OTG_FS_PERIPH_BASE 0x50000000UL
+  #endif
   // CP100FX: older SDK_embedded CMSIS lacks these capacity macros.
   #ifndef USB_OTG_FS_MAX_IN_ENDPOINTS
     #define USB_OTG_FS_MAX_IN_ENDPOINTS 4
@@ -120,8 +126,11 @@ extern "C" {
   #error "Unsupported MCUs"
 #endif
 
-// OTG HS always has higher number of endpoints than FS
-#ifdef USB_OTG_HS_PERIPH_BASE
+// CP100FX's board driver clocks only OTG FS; do not expose HS as
+// an alternate controller on STM32F4. Other upstream ports unchanged.
+#if CFG_TUSB_MCU == OPT_MCU_STM32F4
+  #define DWC2_EP_MAX   EP_MAX_FS
+#elif defined(USB_OTG_HS_PERIPH_BASE)
   #define DWC2_EP_MAX   EP_MAX_HS
 #else
   #define DWC2_EP_MAX   EP_MAX_FS
@@ -130,12 +139,15 @@ extern "C" {
 // On STM32 for consistency we associate
 // - Port0 to OTG_FS, and Port1 to OTG_HS
 static const dwc2_controller_t _dwc2_controller[] = {
-    #ifdef USB_OTG_FS_PERIPH_BASE
+    #if CFG_TUSB_MCU == OPT_MCU_STM32F4
     { .reg_base = USB_OTG_FS_PERIPH_BASE, .irqnum = OTG_FS_IRQn, .ep_count = EP_MAX_FS, .ep_fifo_size = EP_FIFO_SIZE_FS },
-    #endif
-
-    #ifdef USB_OTG_HS_PERIPH_BASE
+    #else
+      #ifdef USB_OTG_FS_PERIPH_BASE
+    { .reg_base = USB_OTG_FS_PERIPH_BASE, .irqnum = OTG_FS_IRQn, .ep_count = EP_MAX_FS, .ep_fifo_size = EP_FIFO_SIZE_FS },
+      #endif
+      #ifdef USB_OTG_HS_PERIPH_BASE
     { .reg_base = USB_OTG_HS_PERIPH_BASE, .irqnum = OTG_HS_IRQn, .ep_count = EP_MAX_HS, .ep_fifo_size = EP_FIFO_SIZE_HS },
+      #endif
     #endif
 };
 
