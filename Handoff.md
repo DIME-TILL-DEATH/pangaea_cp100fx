@@ -5,4 +5,4 @@
 - LegacyModulesMenu restored from main preset screen; SB4 Down, SB5 Up unchanged. A2FullModulesMenu retained in source.
 - USB audio synthetic stereo PCM16/48 kHz capture, playback sink and fixed feedback. No I2S/DSP audio integration.
 - Existing Console API and preset storage backend retained; MSC local storage access blocked until reset.
-- Build with sibling SDK_embedded, no submodule. Owner reported ambiguous memset/memcpy/strlen in TinyUSB headers; patched explicit SDK selection for C++ and application MSC copies. Target rebuild and enumeration still required. See [USB stage 1](docs/usb-audio.md) for checks. Do not start I2S work before approval.
+- Build with sibling SDK_embedded, no submodule. Owner reported ambiguous memset/memcpy/strlen in TinyUSB headers; patched explicit SDK selection for C++ and application MSC copies. Owner's next build reached linking and reported missing SystemCoreClock; removed that dependency from the STM32F4 USB hardware/driver path using RCC_GetClocksFreq (HCLK). Target relink and enumeration still required. See [USB stage 1](docs/usb-audio.md) for checks. Do not start I2S work before approval.

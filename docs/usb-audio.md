@@ -28,7 +28,7 @@ Audio streaming interfaces use alternate setting 0 (idle) and 1 (streaming). Cur
 ## Source ownership
 
 - src/include/usb_layout.h, tusb_config.h: one endpoint/layout and stack configuration.
-- src/application/periphery/usb_hw.cc: OTG FS clocks, PA11/PA12, IRQ, PA9 VBUS input. The IRQ posts TinyUSB events, no Console or FatFS.
+- src/application/periphery/usb_hw.cc: OTG FS clocks, PA11/PA12, IRQ, PA9 VBUS input. The IRQ posts TinyUSB events, no Console or FatFS. The DWC2 STM32F4 port reads the actual AHB frequency through the existing StdPeriph `RCC_GetClocksFreq` API for turnaround timing and remote wakeup. It does not depend on the absent CMSIS SystemCoreClock object.
 - src/application/tasks/usb_task.cc: persistent TUsbTask, profile selection, USB event processing and cable lifecycle. No self-delete. Disconnect distinguished from bus reset/suspend.
 - src/application/usb/usb_device.cc: TinyUSB lifecycle and dispatch in USB task context.
 - src/application/usb/descriptors.c: device/configuration/string descriptors.

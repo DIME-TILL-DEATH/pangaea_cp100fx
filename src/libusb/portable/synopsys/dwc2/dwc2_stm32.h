@@ -48,6 +48,7 @@ extern "C" {
 
 #elif CFG_TUSB_MCU == OPT_MCU_STM32F4
   #include "stm32f4xx.h"
+  #include "stm32f4xx_rcc.h"
   // CP100FX: older SDK_embedded CMSIS lacks these capacity macros.
   #ifndef USB_OTG_FS_MAX_IN_ENDPOINTS
     #define USB_OTG_FS_MAX_IN_ENDPOINTS 4
@@ -142,8 +143,17 @@ static const dwc2_controller_t _dwc2_controller[] = {
 //
 //--------------------------------------------------------------------+
 
-// SystemCoreClock is already included by family header
-// extern uint32_t SystemCoreClock;
+// CP100FX: SDK_embedded does not define the CMSIS SystemCoreClock object.
+// Read the actual AHB clock through StdPeriph, without a second clock cache.
+TU_ATTR_ALWAYS_INLINE static inline uint32_t dwc2_ahb_clock_hz(void) {
+#if CFG_TUSB_MCU == OPT_MCU_STM32F4
+  RCC_ClocksTypeDef clocks;
+  RCC_GetClocksFreq(&clocks);
+  return clocks.HCLK_Frequency;
+#else
+  return SystemCoreClock;
+#endif
+}
 
 TU_ATTR_ALWAYS_INLINE static inline void dwc2_int_set(uint8_t rhport, tusb_role_t role, bool enabled) {
   (void) role;
@@ -161,7 +171,7 @@ TU_ATTR_ALWAYS_INLINE static inline void dwc2_int_set(uint8_t rhport, tusb_role_
 
 TU_ATTR_ALWAYS_INLINE static inline void dwc2_remote_wakeup_delay(void) {
   // try to delay for 1 ms
-  uint32_t count = SystemCoreClock / 1000;
+  uint32_t count = dwc2_ahb_clock_hz() / 1000;
   while (count--) __NOP();
 }
 
@@ -248,29 +258,30 @@ static inline void dwc2_phy_update(dwc2_regs_t* dwc2, uint8_t hs_phy_type) {
   if (hs_phy_type == GHWCFG2_HSPHY_NOT_SUPPORTED) {
     // Turnaround timeout depends on the AHB clock dictated by STM32 Reference Manual
     uint32_t turnaround;
+    const uint32_t ahb_clock = dwc2_ahb_clock_hz();
 
-    if (SystemCoreClock >= 32000000u) {
+    if (ahb_clock >= 32000000u) {
       turnaround = 0x6u;
-    } else if (SystemCoreClock >= 27500000u) {
+    } else if (ahb_clock >= 27500000u) {
       turnaround = 0x7u;
-    } else if (SystemCoreClock >= 24000000u) {
+    } else if (ahb_clock >= 24000000u) {
       turnaround = 0x8u;
-    } else if (SystemCoreClock >= 21800000u) {
+    } else if (ahb_clock >= 21800000u) {
       turnaround = 0x9u;
     }
-    else if (SystemCoreClock >= 20000000u) {
+    else if (ahb_clock >= 20000000u) {
       turnaround = 0xAu;
     }
-    else if (SystemCoreClock >= 18500000u) {
+    else if (ahb_clock >= 18500000u) {
       turnaround = 0xBu;
     }
-    else if (SystemCoreClock >= 17200000u) {
+    else if (ahb_clock >= 17200000u) {
       turnaround = 0xCu;
     }
-    else if (SystemCoreClock >= 16000000u) {
+    else if (ahb_clock >= 16000000u) {
       turnaround = 0xDu;
     }
-    else if (SystemCoreClock >= 15000000u) {
+    else if (ahb_clock >= 15000000u) {
       turnaround = 0xEu;
     }
     else {

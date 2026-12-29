@@ -23,9 +23,6 @@ void init()
     GPIO_PinAFConfig(GPIOA, GPIO_PinSource12, GPIO_AF_OTG_FS);
 
     // Keep PA9 as the existing VBUS input. Never drive the host's VBUS.
-    RCC_ClocksTypeDef clocks;
-    RCC_GetClocksFreq(&clocks);
-    SystemCoreClock = clocks.HCLK_Frequency;
     NVIC_DisableIRQ(OTG_FS_IRQn);
     NVIC_ClearPendingIRQ(OTG_FS_IRQn);
     NVIC_SetPriority(OTG_FS_IRQn, configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY + 1);
