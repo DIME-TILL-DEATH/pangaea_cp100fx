@@ -1,4 +1,4 @@
-# USB — feature/usb-audio, stage 1
+# USB — stage 1
 
 Base: feature/ir-control (54d5a17). No changes to the paired SHARC firmware, SPI protocol, codec/I2S initialization or DSP algorithms. The main preset screen opens LegacyModulesMenu again; DEV_BOARD SB4 = Down, SB5 = Up.
 
@@ -12,7 +12,7 @@ Use a clean build after the migration (old wrapper objects must not survive). Ho
 
 ## Profiles
 
-UsbMenu selects one of three mutually exclusive devices before USB attachment. All three classes remain compiled into TinyUSB, but the selected descriptor and service path expose only one class. The menu preserves legacy CDC/MSC IDs and places USB Audio on row 2. Serial is the initial automatic selection; moving the encoder cancels the existing countdown. Serial and Audio return to the regular UI; MSC retains its dedicated screen and exclusive DataFlash/reset-on-unplug behavior.
+UsbMenu selects one of three mutually exclusive devices before USB attachment. All three classes remain compiled into TinyUSB, but the selected descriptor and service path expose only one class. The menu preserves legacy CDC/MSC IDs and uses sentence case: `Serial port`, `USB drive`, `USB audio`, `Autoconnect after:`. USB audio is on row 2. Serial is the initial automatic selection; moving the encoder cancels the existing countdown. Serial and Audio return to the regular UI; MSC retains its dedicated screen and exclusive DataFlash/reset-on-unplug behavior.
 
 | Profile/class | Interface | Endpoint | Format |
 |---|---:|---|---|
@@ -42,7 +42,7 @@ The earlier CDC+UAC2 composite with no notification enumerated on macOS and Ubun
 ## Hardware verification of the three-profile version (pending)
 
 1. Build, inspect MAP/heap/stack usage, and flash MCU with the same matching DSP image as before. Check startup without USB and the legacy menu.
-2. Connect Serial port. Check COM/ttyACM and Pangaea Desktop discovery on Linux/macOS/Windows. On Linux verify lsusb -d ff00:0009, cdc_acm binding and udevadm VID/PID on the new port (not the J-Link). Verify commands/replies and menu notifications. Unplug, select USB Audio, verify lsusb -d ff00:000b and arecord/aplay -l or Audio MIDI Setup. No serial port should be exported in Audio mode.
+2. Connect Serial port. Check COM/ttyACM and Pangaea Desktop discovery on Linux/macOS/Windows. On Linux verify lsusb -d ff00:0009, cdc_acm binding and udevadm VID/PID on the new port (not the J-Link). Verify commands/replies and menu notifications. Unplug, select USB audio, verify lsusb -d ff00:000b and arecord/aplay -l or Audio MIDI Setup. No serial port should be exported in Audio mode.
 3. Record stereo 48 kHz PCM16. Expect 1 kHz left and 500 Hz right; play back a file concurrently while checking receivedFrames/capturedFrames/badPackets in the debugger. No analog playback is expected.
 4. Exercise repeated open/close of audio streaming interfaces, reset, suspend/resume and repeated unplug/replug between all three profiles. Exercise CDC traffic in Serial mode. Inspect USB task stack and missed packets.
 5. Back up presets before MSC testing. Check capacity/read first, then file write/read-back, safe eject and cable removal. Verify reset/remount and no local writes during export. Do not format or write the only copy of preset data.

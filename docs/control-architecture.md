@@ -9,7 +9,7 @@
 | Источник | Путь до setter |
 |---|---|
 | Панель | Драйвер → TIOTask → событие TUITask → меню → BaseParam::setData → apply_descriptor → setterHandler. Меню уже работает в задаче UI |
-| USB Serial | В режиме Audio + Serial адаптер TinyUSB устанавливает cdc_io через ConsoleTask->SetIo. CDC OUT → очередь RX → RxSend → TConsoleTask → TTranslator::Process → AddAccessorHandler по имени → UITask->setParam |
+| USB Serial | В режиме Serial port адаптер TinyUSB устанавливает cdc_io через ConsoleTask->SetIo. CDC OUT → очередь RX → RxSend → TConsoleTask → TTranslator::Process → AddAccessorHandler по имени → UITask->setParam |
 | MIDI | USART1 → TMidiTask → TControllersTask → Controller::SetData. Назначение CC/Note определяет диапазон и setter → UITask->setParam. Выбор пресета Program Change имеет собственный обработчик |
 | Педаль | ADC → EXPR_Routine → UITask->setParam для EXPRESSION либо контроллер для назначенного параметра |
 
@@ -83,4 +83,4 @@ FX1 временно связан с Chorus, FX2 — с Flanger, RV — с Rever
 
 NAM browser supports nested directories via absolute FatFs paths owned by FileSystemTask (no f_chdir); `..` restores the parent selection, Up exits the menu. `refresh()` displays folder, file and operation status only; loading time collection removed. Invalid IR WAV returns an error response without changing DSP gain or uploading PCM.
 
-В ветке feature/usb-audio см. [USB stage 1](usb-audio.md): LegacyModulesMenu снова открывается с экрана пресетов; TinyUSB предоставляет три отдельных профиля: Serial с CDC Notification, USB Audio с Explicit Feedback и MSC (внутренний том DataFlash принадлежит хосту исключительно). В будущем исследовать Adaptive + ASRC по ROADMAP. DSP-протокол и обработчики параметров не изменены.
+См. [USB stage 1](usb-audio.md): LegacyModulesMenu снова открывается с экрана пресетов; TinyUSB предоставляет три отдельных профиля: Serial с CDC Notification, USB Audio с Explicit Feedback и MSC (внутренний том DataFlash принадлежит хосту исключительно). В будущем исследовать Adaptive + ASRC по ROADMAP. DSP-протокол и обработчики параметров не изменены.

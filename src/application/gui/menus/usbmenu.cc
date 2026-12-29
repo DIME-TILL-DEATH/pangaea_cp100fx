@@ -81,8 +81,8 @@ void UsbMenu::encoderPressed()
 		case TUsbTask::mMSC:
 		{
 			DisplayTask->Clear();
-			DisplayTask->StringOut(6, 1, Font::fntSystem, Font::fnsNormal, (uint8_t*)"cp100fx connected as");
-			DisplayTask->StringOut(30, 2, Font::fntSystem, Font::fnsNormal, (uint8_t*)"mass storage");
+			DisplayTask->StringOut(6, 1, Font::fntSystem, Font::fnsNormal, (uint8_t*)"CP100FX connected as");
+			DisplayTask->StringOut(30, 2, Font::fntSystem, Font::fnsNormal, (uint8_t*)"Mass storage");
 			break;
 		}
 

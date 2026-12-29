@@ -51,6 +51,6 @@ Run `sh tests/dsp/run.sh` with both repositories side by side and `sh tests/code
 
 Feature branch: [IR 4096 browser and controls](docs/ir-browser.md), paired SHARC feature/ir-fira.
 
-## USB audio development branch
+## USB
 
-USB uses [TinyUSB](https://github.com/hathach/tinyusb) 0.18.0 (MIT), integrated in `src/libusb` with the CP100FX SDK compatibility layer. Its sources and local adaptations are tracked directly in this repository; no submodule initialization is needed. See [integration notes](src/libusb/README.md) and [USB stage 1](docs/usb-audio.md) for the three separate Serial, USB drive and USB Audio profiles, CDC API and bench checks.
+USB uses [TinyUSB](https://github.com/hathach/tinyusb) 0.18.0 (MIT), integrated in `src/libusb` with the CP100FX SDK compatibility layer. Its sources and local adaptations are tracked directly in this repository; no submodule initialization is needed. See [integration notes](src/libusb/README.md) and [USB stage 1](docs/usb-audio.md) for the three separate Serial port, USB drive and USB audio profiles, CDC API and bench checks.
