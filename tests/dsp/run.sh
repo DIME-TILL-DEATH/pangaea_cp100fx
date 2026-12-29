@@ -10,7 +10,7 @@ build=$(mktemp -d)
 trap 'rm -f "$build"/*.o "$build"/*.h "$build"/*.bin "$build/test"; rmdir "$build"' EXIT
 export NAM_FIRST="$build/first.bin" NAM_SECOND="$build/second.bin" NAM_UNSAFE="$build/unsafe.bin"
 export NAM_JSON="$build/json.bin" NAM_CONTAINER="$build/container.bin" NAM_LITE="$build/lite.bin"
-PYTHONPATH="$dsp/nam/tools:$dsp/../tests/nam" python3 -B - <<'PYTHON'
+PYTHONPATH="$dsp/../../tools:$dsp/../tests/nam" python3 -B - <<'PYTHON'
 import os, json
 from test_nam_a2_convert import make_container, make_model
 import nam_a2_full_pack as pack
