@@ -2,16 +2,14 @@ LIBNAME = libusb
 
 include $(SRC_DIR)/rules.mk
 
-CFLAGS += -I./ \
-	-I./class/msc \
-	-I./class/cdc \
-	-I./device \
-	-I./otg \
-	-I$(SRC_DIR)/include \
-	-I$(SRC_DIR)/libstorage \
-	-I$(STM32_SDCARD_COMMON_SRC_DIR) \
-	-I$(STM32_PERIFERIAL_DRV_SRC_DIR)  \
-	-I$(STM32_CMSIS_COMMON_SRC_DIR) \
-	-I$(STM32_CMSIS_SRC_DIR)	\
-	-I$(FATFS_SRC_DIR) \
-	$(HARDWARE_DEFS)
+TINYUSB_SRC = $(SRC_DIR)/../third_party/tinyusb/src
+
+CFLAGS += -I$(TINYUSB_SRC) \
+    -I$(SRC_DIR)/include \
+    -I$(STM32_PERIFERIAL_DRV_SRC_DIR) \
+    -I$(STM32_CMSIS_COMMON_SRC_DIR) \
+    -I$(STM32_CMSIS_SRC_DIR) \
+    -I$(FREERTOS_KERNEL_SRC_DIR)/include \
+    -I$(FREERTOS_PORTABLE_SRC_DIR) \
+    -DUSE_STDPERIPH_DRIVER \
+    $(HARDWARE_DEFS) $(FREERTOS_DEFS) $(MEM_POOLS_DEFS)

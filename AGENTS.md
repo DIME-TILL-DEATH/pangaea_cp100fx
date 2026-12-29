@@ -48,3 +48,5 @@ Do not start new DSP effects or broad refactoring unless explicitly requested. P
 - Group related changes into a meaningful commit; do not create a commit for every small step.
 
 IR 4096 uses the same FileSystemTask → BulkLink → TSharcTask queue as NAM; no SPI in menu or audio ISR. See [IR browser](docs/ir-browser.md). Preserve legacy raw volume/pan bytes (center 63).
+
+On feature/usb-audio, see [USB stage 1](docs/usb-audio.md). Keep TinyUSB isolated in third_party/tinyusb and the existing libusb build boundary; application adapters in src/application/usb. Do not connect codec/I2S or change SHARC audio clocks until the USB-only stage is approved. Preserve ConsoleTask and existing menus. MSC owns DataFlash exclusively, not microSD.

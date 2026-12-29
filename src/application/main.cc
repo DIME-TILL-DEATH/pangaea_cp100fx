@@ -27,6 +27,8 @@
 #include "controllers_task.h"
 #include "sdtest_task.h"
 #include "midi_task.h"
+#include "usb_task.h"
+#include "console_task.h"
 #include "sharc_task.h"
 #ifdef __MONO_MOD__
 #include "master_setters.h"
@@ -132,6 +134,9 @@ int main(void)
 
 	ConsoleTask = new TConsoleTask(256);
 	ConsoleTask->Create("CONS", 20*configMINIMAL_STACK_SIZE, 0);
+
+	UsbTask = new TUsbTask();
+	UsbTask->Create("USB", 10*configMINIMAL_STACK_SIZE, 1);
 
 	TScheduler::StartScheduler();
 }

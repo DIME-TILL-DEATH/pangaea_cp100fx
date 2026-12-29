@@ -50,3 +50,7 @@ The MCU sends the LDR once, waits for READY, reads DSP1 and writes MASTER/EXPRES
 Run `sh tests/dsp/run.sh` with both repositories side by side and `sh tests/codec/run.sh`. The owner confirmed the DEV_BOARD bring-up stage on 2026-12-28 after the SPI handshake fix. Startup diagnostics are always enabled for DEV_BOARD; a startup failure prevents the main menu until MCU restart. Detailed NAM switching and MONO qualification remain separate checks.
 
 Feature branch: [IR 4096 browser and controls](docs/ir-browser.md), paired SHARC feature/ir-fira.
+
+## USB audio development branch
+
+See [USB stage 1](docs/usb-audio.md) for TinyUSB initialization, Audio + Serial / MSC profiles, source layout and bench checks. Initialize the pinned submodule with `git submodule update --init third_party/tinyusb` before building this branch.

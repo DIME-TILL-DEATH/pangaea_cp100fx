@@ -1,12 +1,9 @@
 #include "usbmenu.h"
 
-#include "codec.h"
-
 #include "ui_task.h"
 #include "display_task.h"
 #include "usb_task.h"
-#include "sharc_task.h"
-#include "console_task.h"
+#include "../../usb/device.h"
 
 const uint8_t UsbMenu::strUsbMenu[][19];
 const uint8_t UsbMenu::strPositions[3];
@@ -21,6 +18,7 @@ void UsbMenu::show(TShowMode showMode)
 {
 	currentMenu = this;
 
+	connectionStarted = false;
 	m_countOff = 20;
 	autoconnectOn = true;
 
@@ -33,8 +31,18 @@ void UsbMenu::show(TShowMode showMode)
 
 void UsbMenu::task()
 {
-	if(usbConnected) return;
+	if(isConnected()) return;
 
+	if(!Usb::cablePresent()) {
+		topLevelMenu->returnFromChildMenu(TReturnMode::KeepChild);
+		return;
+	}
+
+	if(connectionStarted) {
+		// Backend could not acquire storage or allocate its RTOS objects.
+		show(ReturnShow);
+		autoconnectOn = false;
+	}
 
 	DisplayTask->StringOut(strPositions[m_parNum], m_parNum, Font::fntSystem, FONT_BLINKING, &strUsbMenu[m_parNum][0]);
 
@@ -61,16 +69,16 @@ void UsbMenu::task()
 
 void UsbMenu::encoderPressed()
 {
+	if(isConnected() || !Usb::cablePresent()) return;
+
 	usb_connect_type = static_cast<TUsbTask::TMode>(m_parNum);
-	usbConnected = true;
+	if(!startUsb()) return;
+	connectionStarted = true;
 
 	switch(usb_connect_type)
 	{
 		case TUsbTask::mMSC:
 		{
-			CODEC_Mute();
-			SharcTask->setParameter(DSP_ADDRESS_TUNER_PROCESS, 0, 0);
-
 			DisplayTask->Clear();
 			DisplayTask->StringOut(6, 1, Font::fntSystem, Font::fnsNormal, (uint8_t*)"cp100fx connected as");
 			DisplayTask->StringOut(30, 2, Font::fntSystem, Font::fnsNormal, (uint8_t*)"mass storage");
@@ -81,7 +89,7 @@ void UsbMenu::encoderPressed()
 		{
 			DisplayTask->Clear();
 			DisplayTask->StringOut(6, 1, Font::fntSystem, Font::fnsNormal, (uint8_t*)"cp100fx connected as");
-			DisplayTask->StringOut(34, 2, Font::fntSystem, Font::fnsNormal, (uint8_t*)"serial port");
+			DisplayTask->StringOut(22, 2, Font::fntSystem, Font::fnsNormal, (uint8_t*)"audio + serial");
 
 			currentMenu = topLevelMenu;
 			topLevelMenu->returnFromChildMenu(AbstractMenu::TReturnMode::KeepChild);
@@ -90,12 +98,11 @@ void UsbMenu::encoderPressed()
 		}
 	}
 
-	startUsb();
 }
 
 void UsbMenu::encoderClockwise()
 {
-	if(usbConnected) return;
+	if(isConnected()) return;
 
 	if(m_parNum < 1) m_parNum++;
 
@@ -107,7 +114,7 @@ void UsbMenu::encoderClockwise()
 
 void UsbMenu::encoderCounterClockwise()
 {
-	if(usbConnected) return;
+	if(isConnected()) return;
 
 	if(m_parNum > 0) m_parNum--;
 
@@ -117,27 +124,12 @@ void UsbMenu::encoderCounterClockwise()
 	autoconnectOn = false;
 }
 
-void UsbMenu::startUsb()
+bool UsbMenu::startUsb()
 {
-	if(usb_connect_type == TUsbTask::mCDC)
-	{
-		UsbTask = new TUsbTask(TUsbTask::mCDC);
-	}
-	else
-	{
-		UsbTask = new TUsbTask(TUsbTask::mMSC);
-	}
-
-	UsbTask->Create("USB", 10*configMINIMAL_STACK_SIZE, 0);
+	return UsbTask && UsbTask->start(usb_connect_type);
 }
 
 void UsbMenu::stopUsb()
 {
-	usbConnected = false;
-	delete UsbTask;
-	UsbTask = nullptr;
-
-
-//	currentMenu = topLevelMenu;
-//	topLevelMenu->returnFromChildMenu(TReturnMode::KeepChild);
+	if(UsbTask) UsbTask->requestStop();
 }

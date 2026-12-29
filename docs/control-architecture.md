@@ -9,7 +9,7 @@
 | Источник | Путь до setter |
 |---|---|
 | Панель | Драйвер → TIOTask → событие TUITask → меню → BaseParam::setData → apply_descriptor → setterHandler. Меню уже работает в задаче UI |
-| USB Serial | В режиме CDC TUsbTask устанавливает cdc_io через ConsoleTask->SetIo. CDC_Recv → RxSend → TConsoleTask → TTranslator::Process → AddAccessorHandler по имени → UITask->setParam |
+| USB Serial | В режиме Audio + Serial адаптер TinyUSB устанавливает cdc_io через ConsoleTask->SetIo. CDC OUT → очередь RX → RxSend → TConsoleTask → TTranslator::Process → AddAccessorHandler по имени → UITask->setParam |
 | MIDI | USART1 → TMidiTask → TControllersTask → Controller::SetData. Назначение CC/Note определяет диапазон и setter → UITask->setParam. Выбор пресета Program Change имеет собственный обработчик |
 | Педаль | ADC → EXPR_Routine → UITask->setParam для EXPRESSION либо контроллер для назначенного параметра |
 
@@ -17,7 +17,7 @@
 
 ### USB Serial в обе стороны
 
-Приложение передаёт ASCII-команду с hex-значением и CR, например `vl_ms 2d\r`. В ответ на изменение с любого из доступных источников setter вызывает `console_printf`. Далее TConsoleTask и TTranslator выводят через CDC в `VCP_fops.pIf_DataTx`. Для скаляра u8 сообщение имеет вид `vl_ms\r2d\n`, для u16 используется четыре hex-цифры. Входящая строка и исходящее уведомление имеют разное разделение полей. Приложение обновляет виджет без обратной отправки того же события.
+Приложение передаёт ASCII-команду с hex-значением и CR, например `vl_ms 2d\r`. В ответ на изменение с любого из доступных источников setter вызывает `console_printf`. Далее TConsoleTask и TTranslator выводят через прежний Console I/O API в TX ring → TinyUSB CDC IN. Для скаляра u8 сообщение имеет вид `vl_ms\r2d\n`, для u16 используется четыре hex-цифры. Входящая строка и исходящее уведомление имеют разное разделение полей. Приложение обновляет виджет без обратной отправки того же события.
 
 Пример с тремя источниками — порог гейта. Дескриптор GateDesc.threshold, команда `ng_th` и MIDI GateThresh вызывают gate_threshold_setter. Значение 42 даёт `ng_th\r2a\n` независимо от источника. У MASTER есть энкодер и `vl_ms`. Отдельного назначения MIDI MASTER сейчас нет. У временных EXPRESSION и wah нет отдельных команд Console. Не придумывать новые имена без согласования с приложением.
 
@@ -82,3 +82,5 @@ GateDesc, gate_on/threshold/attack/decay_setter, Console ng_on/ng_th/ng_at/ng_dc
 FX1 временно связан с Chorus, FX2 — с Flanger, RV — с Reverb. Переиспользованы старые фабрики меню, дескрипторы, setters и enable-поля текущего пресета. DSP этих эффектов ещё не подключён: legacy-команды возвращают Unsupported, поэтому редактирование и иконки отражают только запрошенное локальное состояние, не обработку звука. Протокол и SHARC этой UI-правкой не меняются.
 
 NAM browser supports nested directories via absolute FatFs paths owned by FileSystemTask (no f_chdir); `..` restores the parent selection, Up exits the menu. `refresh()` displays folder, file and operation status only; loading time collection removed. Invalid IR WAV returns an error response without changing DSP gain or uploading PCM.
+
+В ветке feature/usb-audio см. [USB stage 1](usb-audio.md): LegacyModulesMenu снова открывается с экрана пресетов; CDC использует TinyUSB, при MSC внутренний том DataFlash принадлежит хосту исключительно. DSP-протокол и обработчики параметров не изменены.

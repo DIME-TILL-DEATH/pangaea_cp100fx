@@ -1,6 +1,5 @@
 #include "mainmenu.h"
 #ifdef __MONO_MOD__
-#include "modulesmenu/a2fullmodulesmenu.h"
 #endif
 
 #include "system.h"
@@ -115,11 +114,7 @@ void MainMenu::keyDown()
 {
     if(m_preselectedPresetNum != currentPresetNumber) return;
     if(shownChildMenu) delete shownChildMenu;
-#ifdef __MONO_MOD__
-    shownChildMenu = new A2FullModulesMenu(this);
-#else
     shownChildMenu = new LegacyModulesMenu(this);
-#endif
     shownChildMenu->show();
     restartBlinking(0);
 }

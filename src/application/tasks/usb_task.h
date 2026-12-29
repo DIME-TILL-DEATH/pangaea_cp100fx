@@ -2,44 +2,24 @@
 #define __USB_TASK_H__
 
 #include "appdefs.h"
-#include "console_task.h"
 
-#include "class/msc/usbd_msc_core.h"
-#include "class/cdc/usbd_cdc_core.h"
-#include "class/cdc/usbd_cdc_if.h"
-
-#include "usbd_usr.h"
-#include "usbd_desc.h"
-#include "usb_dcd_int.h"
-
-class TUsbTask: public TTask
+class TUsbTask : public TTask
 {
 public:
+    enum TMode { mCDC, mMSC }; // mCDC now Audio + Serial; preserve menu IDs
 
-	enum TMode
-	{
-		mCDC,
-		mMSC
-	};
+    bool start(TMode value);
+    void requestStop() { stopRequested = true; }
+    bool active() const { return active_; }
+    bool storageActive() const { return active_ && m_mode == mMSC; }
+    void SendDataCDC(uint8_t* data, size_t len);
 
-	TUsbTask();
-	~TUsbTask();
-
-	TUsbTask(TMode val);
-
-	void SendDataCDC(uint8_t *data, size_t len);
-
-//	size_t RxQueueWaiting();
-//	char RxQueueRecv();
-//	TQueue::TQueueSendResult RxSend(uint8_t *buf, uint32_t len);
-	void* UsbOtgDevHandle();
 private:
-	void Code() override;
-	USB_OTG_CORE_HANDLE* USB_OTG_dev;
-
-	TMode m_mode;
+    void Code() override;
+    volatile TMode m_mode = mCDC;
+    volatile bool active_ = false;
+    volatile bool stopRequested = false;
 };
 
-extern TUsbTask *UsbTask;
-
-#endif /*__USB_TASK_H__*/
+extern TUsbTask* UsbTask;
+#endif
