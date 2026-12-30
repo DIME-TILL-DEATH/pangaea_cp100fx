@@ -1,5 +1,5 @@
-# Handoff — feature/full-sdram
+# Handoff — dev
 
-Парная SHARC feature/full-sdram: полный тест 32 МиБ через CCES на DEV_BOARD подтверждён владельцем; Debug/Release штатно включают тест и внешний пул. STM32 запрашивает SYS.MEMORY один раз на подключение, sdramStatus() возвращает -1 при отсутствии отчёта. DEV_BOARD startup timeout 15 с; STEREO legacy. Протокол не менялся в этапе менеджера памяти. [SPI](docs/spi-control.md), [память SHARC](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/feature/full-sdram/docs/nam/production-memory.md).
+Активной задачи в dev нет. A2-Full / DSP3 и текущие браузеры интегрированы с парным SHARC dev.
 
-Владелец отложил отдельную проверку холодного SPI boot до комплексного теста. Следующий шаг: paired host regression, сборка STM32 и установка нового DEV_BOARD Release LDR после CCES build; проверить отчёт, длительность и NAM/audio в ходе комплексного теста. MONO отдельно.
+Постоянные решения: [документация](docs/README.md). Оставшаяся приёмка и следующие этапы (включая хранение пресетов, USB и remote API): [ROADMAP.md](ROADMAP.md). Новую задачу начинать только по указанию владельца.
