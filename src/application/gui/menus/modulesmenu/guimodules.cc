@@ -15,6 +15,10 @@
 #include "eqgraphmenu.h"
 #include "cabbrowsermenu.h"
 #include "paramlistmenu.h"
+#ifdef __MONO_MOD__
+#include "a2fullfxmenu.h"
+#include "../../../accessors/slot_parameters.h"
+#endif
 
 AbstractMenu* GuiModules::createRfMenu(AbstractMenu* parentMenu)
 {
@@ -144,26 +148,7 @@ AbstractMenu* GuiModules::createAmpMenu(AbstractMenu* parentMenu)
 AbstractMenu* GuiModules::createIrMenu(AbstractMenu* parentMenu)
 {
 #ifdef __MONO_MOD__
-	if(System::cab_type == CAB_CONFIG_STEREO)
-	{
-		ParamListMenu* paramsMenu = new ParamListMenu(parentMenu, MENU_CABTYPE);
-
-		const uint8_t paramNum = 2;
-		BaseParam* params[paramNum];
-
-
-		params[0] = new SubmenuParam(BaseParam::GUI_PARAMETER_SUBMENU, "Cabinet 1", &GuiModules::createCab1Menu, paramsMenu);
-		params[1] = new SubmenuParam(BaseParam::GUI_PARAMETER_SUBMENU, "Cabinet 2", &GuiModules::createCab2Menu, paramsMenu);
-
-		paramsMenu->setParams(params, paramNum);
-		paramsMenu->setIcon(false, ICON_NONE);
-
-		return paramsMenu;
-	}
-	else
-	{
-		return GuiModules::createCab1Menu(parentMenu);
-	}
+    return GuiModules::createCab1Menu(parentMenu);
 #endif
 
 #ifdef __STEREO_MOD__
@@ -186,7 +171,7 @@ AbstractMenu* GuiModules::createCab1Menu(AbstractMenu* parentMenu)
 {
 	ParamListMenu* menu = new ParamListMenu(parentMenu, MENU_CABSIM);
 
-	const uint8_t paramNum = 4;
+    const uint8_t paramNum = 4;
 	BaseParam* params[paramNum];
 
 	params[0] = new StringOutParam((const char*)currentPreset.cab1Name);
@@ -195,8 +180,7 @@ AbstractMenu* GuiModules::createCab1Menu(AbstractMenu* parentMenu)
 	params[1] = new SubmenuParam(BaseParam::GUI_PARAMETER_SUBMENU, "Browser", &GuiModules::createCab1BrowserMenu, menu);
 
 #ifdef __MONO_MOD__
-	if(System::cab_type == CAB_CONFIG_STEREO) params[2] = new BaseParam(BaseParam::GUI_PARAMETER_PAN, &IrDesc.pan1);
-	else params[2] = new BaseParam(BaseParam::GUI_PARAMETER_DUMMY, &IrDesc.dummy);
+	params[2] = new BaseParam(BaseParam::GUI_PARAMETER_PAN, &IrDesc.pan1);
 #endif
 
 #ifdef __STEREO_MOD__
@@ -242,7 +226,6 @@ AbstractMenu* GuiModules::createCab2Menu(AbstractMenu* parentMenu)
 
 	params[3] = new BaseParam(BaseParam::GUI_PARAMETER_VOLUME, &IrDesc.vol2);
 	params[3]->setDisplayPosition(42);
-
 
 	if(menu)
 	{
@@ -548,3 +531,167 @@ AbstractMenu* GuiModules::createTremoloMenu(AbstractMenu* parentMenu)
 	return menu;
 }
 
+#ifdef __MONO_MOD__
+namespace
+{
+using namespace SlotParameters;
+class SlotParam : public BaseParam
+{
+public:
+	SlotParam(ParameterRef reference, const Descriptor& descriptor)
+		: BaseParam(GUI_PARAMETER_CUSTOM, nullptr), ref(reference), info(descriptor)
+	{
+		binding = {};
+		binding.name = info.name;
+		binding.dspAddress = DSP_NOT_USED;
+		binding.dspPosition = NOT_SEND_POS;
+
+		m_descriptor = &binding;
+	}
+
+	uint32_t value() const override
+	{
+		uint16_t v = 0;
+		SlotParameters::get(ref, v);
+		return v;
+	}
+
+	void increaseParam() override { change(true); }
+	void decreaseParam() override { change(false); }
+	void setData() override {} // change() called the common setter exactly once.
+
+	void printParam(uint8_t y) override
+	{
+		uint16_t raw = 0;
+		DisplayTask->ClearString(54, y, Font::fntSystem, 12);
+		if (!SlotParameters::get(ref, raw))
+		{
+			DisplayTask->StringOut(54, y, Font::fntSystem, Font::fnsNormal, "--");
+			return;
+		}
+
+		const int32_t v = decode(info, raw);
+		if (info.encoding == Encoding::Enum && v >= info.minimum && v <= info.maximum)
+		{
+			DisplayTask->StringOut(54, y, Font::fntSystem, Font::fnsNormal, info.labels[v]);
+		}
+		else if (info.encoding == Encoding::Scalar)
+		{
+			if (ref.parameter == SLOT_LOCAL_BASE && ref.expectedType != TYPE_TREMOLO)
+				DisplayTask->ParamIndMix(58, y, uint8_t(raw));
+			else DisplayTask->ParamInd(58, y, uint8_t(raw));
+		}
+		else
+		{
+			char text[16];
+			ksprintf(text, "%d", int(v));
+			DisplayTask->StringOut(54, y, Font::fntSystem, Font::fnsNormal, text);
+		}
+	}
+
+private:
+	ParameterRef ref;
+	const Descriptor& info;
+	TParamDescriptor binding{};
+
+	void change(bool up)
+	{
+		uint16_t raw = 0;
+		if (!SlotParameters::get(ref, raw)) return;
+
+		int32_t v = decode(info, raw);
+		if (up ? v >= info.maximum : v <= info.minimum) return;
+
+		if (info.encoding == Encoding::Enum) v += up ? 1 : -1;
+		else if (info.encoding == Encoding::Milliseconds) v += up ? 10 : -10;
+		else v = up ? BaseParam::encSpeedInc(int16_t(v), int16_t(info.maximum))
+					: BaseParam::encSpeedDec(int16_t(v), int16_t(info.minimum));
+		if (v > info.maximum) v = info.maximum;
+		if (v < info.minimum) v = info.minimum;
+
+		SlotParameters::set(ref, encode(info, v));
+	}
+};
+
+gui_menu_type slotMenuType(uint16_t type)
+{
+	switch (type)
+	{
+	case TYPE_CHORUS: return MENU_CHORUS;
+	case TYPE_FLANGER: return MENU_FLANGER;
+	case TYPE_PHASER: return MENU_PHASER;
+	case TYPE_TREMOLO: return MENU_TREMOLO;
+	case TYPE_RESONANCE_FILTER: return MENU_RESONANCE_FILTER;
+	default: return MENU_ABSTRACT;
+	}
+}
+
+bool menuGet(void*, uint8_t slot, uint8_t parameter, uint16_t& value)
+{
+	return SlotParameters::get(slot, parameter, value);
+}
+
+bool menuSet(void*, uint8_t slot, uint8_t parameter, uint16_t value)
+{
+	uint16_t type = TYPE_NONE;
+	if (!SlotParameters::get(slot, SLOT_TYPE, type)) return false;
+
+	if (parameter == SLOT_TYPE)
+		return SlotParameters::selectType(slot, value, value != TYPE_NONE);
+	if (parameter == SLOT_ENABLE && value && type == TYPE_NONE &&
+		(slot == SLOT_EQ1 || slot == SLOT_EQ2))
+		return SlotParameters::selectType(slot, TYPE_EQ, true);
+	return SlotParameters::set({slot, type, parameter}, value);
+}
+
+AbstractMenu* menuEditor(void*, AbstractMenu* parent, uint8_t slot)
+{
+	return GuiModules::createSlotMenu(parent, slot);
+}
+}
+
+AbstractMenu* GuiModules::createSlotMenu(AbstractMenu* parent, uint8_t slot)
+{
+	uint16_t type = TYPE_NONE;
+	if (!SlotParameters::get(slot, SLOT_TYPE, type) || type == TYPE_NONE) return nullptr;
+
+	if (type == TYPE_EQ)
+	{
+		if (sys_para[System::EQ_SCREEN_MODE] == System::EQ_SCREEN_BARS) return new EqMenu(parent, slot);
+		return new EqGraphMenu(parent, slot);
+	}
+
+	const auto* descriptor = SlotParameters::module(type);
+	const gui_menu_type menuType = slotMenuType(type);
+	if (!descriptor || menuType == MENU_ABSTRACT) return nullptr;
+
+	BaseParam* params[ParamListMenu::maxParamCount];
+	unsigned count = 0;
+	for (unsigned i = 0; i < descriptor->count && count < ParamListMenu::maxParamCount; ++i)
+	{
+		const auto& d = descriptor->parameters[i];
+		if (slot == SLOT_FX1 && type == TYPE_TREMOLO && d.parameter == SLOT_LOCAL_BASE + 3u)
+			continue; // stereo setting has no effect on a mono instance.
+		params[count++] = new SlotParam({slot, type, d.parameter}, d);
+	}
+
+	if (!count) return nullptr;
+
+	auto* menu = new ParamListMenu(parent, menuType);
+	menu->setParams(params, uint8_t(count));
+	return menu;
+}
+
+AbstractMenu* A2FullFxMenu::create(AbstractMenu* parent, unsigned group)
+{
+	const auto& config = Preset::activeConfiguration();
+	if (group >= config.groupCount) return nullptr;
+
+	const Access binding = {nullptr, menuGet, menuSet, menuEditor,
+		[](void*, uint16_t type) -> const char* {
+			const auto* description = SlotParameters::module(type);
+			return description ? description->name : nullptr;
+		}};
+	return new A2FullFxMenu(parent, config.groups[group], binding);
+}
+#endif

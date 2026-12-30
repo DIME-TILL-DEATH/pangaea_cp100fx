@@ -49,7 +49,7 @@ struct TModulesData {
 }
 struct Model { Preset::TModulesData paramData; };
 extern Model currentPreset;
-enum { ENABLE_MASTER_EQ, ENABLE_GATE };
+enum { ENABLE_MASTER_EQ, ENABLE_GATE, ENABLE_CAB };
 namespace System {
 enum { MASTER_VOLUME, PHONES_VOLUME, ATTENUATOR, ATTENUATOR_MODE, MASTER_EQ_ON, MASTER_EQ_LOW,
        MASTER_EQ_MID, MASTER_EQ_HIGH, MASTER_EQ_FREQ_LO, MASTER_EQ_FREQ_HI, COUNT };

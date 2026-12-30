@@ -1,3 +1,4 @@
+#include "ir_setters.h"
 #include "control_mock/platform.h"
 #include "master_setters.h"
 #include "gate_setters.h"
@@ -82,6 +83,12 @@ void beforePoll()
         assert(SharcTask->setParameter(DSP_ADDRESS_PRESET_VOLUME, 0, 7) == Result::Unsupported);
         assert(SharcTask->setParameter(WIRE_MASTER, WIRE_LEVEL, uint16_t(2)) == Result::WrongType);
         assert(SharcTask->setParameter(WIRE_MASTER, WIRE_PARAMS, uint16_t(2)) == Result::Unsupported);
+        assert(SharcTask->setParameter(WIRE_NAM, NAM_ENABLE, uint8_t(1)) == Result::WrongType);
+        assert(SharcTask->setParameter(WIRE_NAM, NAM_ENABLE, uint16_t(2)) == Result::OutOfRange);
+        assert(SharcTask->setParameter(DSP_ADDRESS_GATE, GATE_THRESHOLD_POS, 128) == Result::OutOfRange);
+        assert(SharcTask->setParameter(DSP_ADDRESS_GATE, 99, 0) == Result::Unsupported);
+        assert(SharcTask->setParameter(DSP_ADDRESS_MODULES_ENABLE, ENABLE_GATE, 2) == Result::OutOfRange);
+        assert(!SharcTask->namLoaded() && !SharcTask->namEnabled());
         receiveLine("    \r");
         assert(!ui.last);
         receiveLine("vl_ms 10000\r");
@@ -101,9 +108,6 @@ void beforePoll()
         assert(!std::strcmp(reply, "vl_ms\r3a\n") && saves == 2);
     } else if (pass == 206) {
         assert(cp100fx_get_master_volume() == 58);
-        receiveLine("ng_th 2a\r");
-        assert(ui.last == GateDesc.threshold.setterHandler && ui.last == gate_threshold_setter);
-        assert(currentPreset.paramData.gate.threshold == 42 && !std::strcmp(reply, "ng_th\r2a\n"));
         for (unsigned i = 0; i < 32; ++i)
             assert(SharcTask->setParameter(WIRE_MASTER, WIRE_EXPRESSION, uint8_t(i)) == Result::Queued);
         assert(SharcTask->setParameter(WIRE_MASTER, WIRE_LEVEL, uint8_t(9)) == Result::QueueFull);
@@ -114,6 +118,19 @@ void beforePoll()
         assert(cp100fx_get_expression_volume() == pass - 207);
     } else if (pass == 238) {
         assert(cp100fx_get_master_volume() == 58 && cp100fx_get_expression_volume() == 31);
+        receiveLine("ng_th 2a\r");
+        assert(ui.last == GateDesc.threshold.setterHandler && ui.last == gate_threshold_setter);
+        assert(currentPreset.paramData.gate.threshold == 42 && !std::strcmp(reply, "ng_th\r2a\n"));
+        receiveLine("ng_at 00\r");
+        receiveLine("ng_dc 08\r");
+        receiveLine("ng_on 01\r");
+        assert(currentPreset.paramData.switches.gate == 1 && !std::strcmp(reply,"ng_on\r01\n"));
+    } else if (pass == 245) {
+        assert(SharcTask->setParameter(DSP_ADDRESS_CAB, IR_VOLUME1_POS, 82) == Result::Queued);
+        assert(SharcTask->setParameter(DSP_ADDRESS_CAB, IR_PAN1_POS, 0) == Result::Queued);
+        assert(SharcTask->setParameter(DSP_ADDRESS_MODULES_ENABLE, ENABLE_CAB, 1) == Result::Queued);
+        assert(SharcTask->setParameter(DSP_ADDRESS_CAB, IR_VOLUME1_POS, 128) == Result::OutOfRange);
+    } else if (pass == 249) {
         throw Finished{};
     }
 }

@@ -15,6 +15,7 @@
 
 #include "console_helpers.h"
 #include "preset_accessors.h"
+#include "usb_task.h"
 
 TMidiTask *MidiTask = nullptr;
 
@@ -55,6 +56,11 @@ void TMidiTask::Code()
 	while(1)
 	{
 		queue->Receive(&cmd, portMAX_DELAY);
+
+        if (UsbTask && UsbTask->storageActive() && cmd.type == UART_IN) {
+            midiState = PROCESS_STATUS_BYTE;
+            continue;
+        }
 
 		switch(cmd.type)
 		{

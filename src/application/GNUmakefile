@@ -14,8 +14,6 @@ LIB_FLAGS=	-I$(READLINE_SRC_DIR) \
 			-I$(VMATH_SRC_DIR) \
 			-I$(SRC_DIR)/libusb \
 			-I$(SRC_DIR)/libstorage \
-			-I$(SRC_DIR)/libusb/device \
-			-I$(SRC_DIR)/libusb/otg \
 			-I$(SRC_DIR)/application/console\
 			-I$(SRC_DIR)/application/dsp\
 			-I$(SRC_DIR)/application/accessors\

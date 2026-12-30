@@ -33,10 +33,14 @@ void CabBrowserMenu::show(TShowMode showMode)
 
 		if(TFsBrowser::impulseDirExist)
 		{
+#ifdef __MONO_MOD__
+			if (showMode == FirstShow) request(TFsBrowser::bcLoadImp);
+			else drawEntry();
+#else
 			FileSystemTask->SendCommand(TFsBrowser::bcCurrent);
 			FileSystemTask->SendCommand(TFsBrowser::bcLoadImp);
-
 			processBrowserResponse();
+#endif
 			refresh();
 		}
 		else
@@ -67,46 +71,221 @@ void CabBrowserMenu::show(TShowMode showMode)
 
 void CabBrowserMenu::keyUp()
 {
+#ifdef __MONO_MOD__
+	if (m_waiting) return;
+	// Merely visiting an invalid file cannot have changed the active IR.
+	if (m_previewChanged)
+	{
+		request(TFsBrowser::bcRestoreImp);
+		return;
+	}
+#else
 	ir_cab_restore(m_cabNumber);
+#endif
 	topLevelMenu->returnFromChildMenu();
 }
 
 void CabBrowserMenu::encoderPressed()
 {
+#ifdef __MONO_MOD__
+	if (m_waiting || !m_canSelect) return;
+	request(TFsBrowser::bcAction);
+#else
 	FileSystemTask->SendCommand(TFsBrowser::bcAction);
 
-	TFileSystemTask::TResponse browserResponse;
-	browserResponse = FileSystemTask->GetResponseBlocking();
-
-	if(browserResponse.responseType == TFileSystemTask::TResponseType::rpFileSelected)
+	const auto response = FileSystemTask->GetResponseBlocking();
+	if (response.responseType == TFileSystemTask::rpFileSelected)
 	{
 		ir_cab_setter(m_cabNumber);
 		topLevelMenu->returnFromChildMenu();
 	}
-	else
-	{
-		refresh();
-	}
+	else refresh();
+#endif
 }
 
 void CabBrowserMenu::encoderCounterClockwise()
 {
+#ifdef __MONO_MOD__
+	if (m_waiting) return;
+	request(TFsBrowser::bcPrev);
+#else
 	FileSystemTask->SendCommand(TFsBrowser::bcPrev);
-
 	processBrowserResponse();
 	refresh();
+#endif
 }
 
 void CabBrowserMenu::encoderClockwise()
 {
+#ifdef __MONO_MOD__
+	if (m_waiting) return;
+	request(TFsBrowser::bcNext);
+#else
 	FileSystemTask->SendCommand(TFsBrowser::bcNext);
-
 	processBrowserResponse();
 	refresh();
+#endif
 }
 
+#ifdef __MONO_MOD__
+CabBrowserMenu::~CabBrowserMenu()
+{
+	if (m_waiting) FileSystemTask->abandonIrResponse();
+}
+
+void CabBrowserMenu::request(TFsBrowser::browse_command_t action)
+{
+	if (m_waiting) return;
+	if (!FileSystemTask->requestIr(action)) return;
+
+	m_canSelect = false;
+	m_request = action;
+	m_waiting = true;
+}
+
+void CabBrowserMenu::task()
+{
+	if (m_waiting && FileSystemTask->irResponseReady()) { refresh(); return; }
+	if (footer.advance(blinkFlag)) drawFooter();
+}
+
+void CabBrowserMenu::pollIr()
+{
+	TFileSystemTask::IrView view;
+	if (!m_waiting || !FileSystemTask->takeIrResponse(view)) return;
+
+	m_waiting = false;
+	const bool changed = !m_drawn ||
+		kgp_sdk_libc::strcmp(m_directory, view.directory) ||
+		kgp_sdk_libc::strcmp(m_name, view.name);
+	kgp_sdk_libc::memcpy(m_directory, view.directory, sizeof m_directory);
+	kgp_sdk_libc::memcpy(m_name, view.name, sizeof m_name);
+	fileIndex = view.fileIndex;
+	fileCount = view.fileCount;
+
+	char format[16] = {};
+	if (view.format.unsupported && view.format.sampleRate > 0 &&
+		view.format.sampleRate < 1000000u && view.format.bits <= 64u) {
+		using namespace BrowserPresentation;
+		char* end = number(format, view.format.sampleRate / 1000u);
+		if (view.format.sampleRate % 1000u)
+		{
+			*end++ = ',';
+			end = number(end, (view.format.sampleRate % 1000u) / 100u);
+		}
+		end = number(append(end, "/"), view.format.bits);
+		if (view.format.channels != 1) append(end, view.format.channels == 2 ? "S" : "M");
+		if (view.format.encoding != 1) append(end, "F");
+	}
+	else if (view.format.unsupported) BrowserPresentation::append(format, "WAV");
+	footer.notify(format, blinkFlag);
+
+	if (m_request == TFsBrowser::bcRestoreImp)
+	{
+		const bool restored = view.response == TFileSystemTask::rpFileLoaded;
+		ir_cab_restore_finish(m_cabNumber, restored);
+		if (restored)
+		{
+			topLevelMenu->returnFromChildMenu();
+			return;
+		}
+
+		// Failed restore disables IR via the existing setter. Do not trap
+		// the user in the browser or block UI with an error delay.
+		m_previewChanged = false;
+		updateEntry(changed, view.response == TFileSystemTask::rpIrDspError, view.dspError);
+		return;
+	}
+
+	if (view.response == TFileSystemTask::rpFileSelected)
+	{
+		ir_cab_setter(m_cabNumber);
+		ir_volume1_setter(currentPreset.paramData.cab1.volume);
+		ir_pan1_setter(currentPreset.paramData.cab1.pan);
+		topLevelMenu->returnFromChildMenu();
+		return;
+	}
+
+	if (view.response == TFileSystemTask::rpFileLoaded)
+	{
+		m_previewChanged = true;
+		m_canSelect = true;
+		// Audition also enables a reused, previously bypassed image.
+		// Keep the confirmed preset's enable byte unchanged until confirm.
+		SharcTask->setParameter(DSP_ADDRESS_CAB, IR_VOLUME1_POS, currentPreset.paramData.cab1.volume);
+		SharcTask->setParameter(DSP_ADDRESS_CAB, IR_PAN1_POS, currentPreset.paramData.cab1.pan);
+		SharcTask->setParameter(DSP_ADDRESS_MODULES_ENABLE, ENABLE_CAB, 1);
+	}
+	else if (view.response == TFileSystemTask::rpDirSelected)
+	{
+		m_canSelect = view.type == fotDir;
+		// The new directory's initial file, if any, must be auditioned
+		// before it can be confirmed.
+		if (view.type == fotFile) request(TFsBrowser::bcLoadImp);
+	}
+	else if (view.response != TFileSystemTask::rpFileInvalid)
+	{
+		// An interrupted activation may have changed the audible state.
+		m_previewChanged = true;
+	}
+	updateEntry(changed, view.response == TFileSystemTask::rpIrDspError, view.dspError);
+}
+
+void CabBrowserMenu::updateEntry(bool changed, bool failed, int error)
+{
+	m_dspFailed = failed;
+	m_dspError = error;
+
+	if (changed) drawEntry();
+	else drawFooter();
+}
+
+void CabBrowserMenu::drawFooter()
+{
+	char message[] = "DSP error: 0x00";
+	char compact[] = "DSP 0x00";
+	const char* status = "";
+	if (m_dspFailed)
+	{
+		status = "DSP error";
+		if (m_dspError >= 0 && m_dspError <= 255)
+		{
+			static const char hex[] = "0123456789ABCDEF";
+			message[13] = hex[(m_dspError >> 4) & 15];
+			message[14] = hex[m_dspError & 15];
+			if (fileIndex)
+			{
+				compact[6] = message[13]; compact[7] = message[14];
+			}
+			status = fileIndex ? compact : message;
+		}
+	}
+	footer.draw(status, fileIndex, fileCount);
+}
+
+void CabBrowserMenu::drawEntry()
+{
+	DisplayTask->Clear();
+	char dirNameBuf[22] = {};
+	const unsigned limit = Font::symbolsOnLine(Font::fntSystem);
+	BrowserPresentation::directoryLabel(m_directory, dirNameBuf, limit);
+	DisplayTask->StringOut(4, 0, Font::fntSystem, Font::fnsNormal, dirNameBuf);
+
+	// Reuse the normal TIM5 running-string API for long file names.
+	// Short names and the original row/position remain unchanged.
+	const bool running = kgp_sdk_libc::strlen(m_name) > limit - 1;
+	m_runningName.setDisplayPosition(4);
+	m_runningName.setRunning(running, this);
+	m_runningName.printParam(1);
+	if (running) m_runningName.resetRunning();
+
+	drawFooter();
+	m_drawn = true;
+}
+#else
 void CabBrowserMenu::processBrowserResponse()
 {
+
 	TFileSystemTask::TResponse browserResponse;
 	browserResponse = FileSystemTask->GetResponseBlocking();
 
@@ -163,21 +342,30 @@ void CabBrowserMenu::processBrowserResponse()
 		default: break;
 	}
 }
+#endif
 
 void CabBrowserMenu::refresh()
 {
+#ifdef __MONO_MOD__
+	pollIr();
+#else
 	DisplayTask->Clear();
 	char dirNameBuf[32];
 	kgp_sdk_libc::memset(dirNameBuf, 0, 32);
-	kgp_sdk_libc::memcpy(dirNameBuf, FileSystemTask->Object().dir.c_str(), symbolsOnLine(Font::fntSystem));
+	const auto& directory = FileSystemTask->Object().dir;
+	const unsigned limit = Font::symbolsOnLine(Font::fntSystem);
+	const unsigned count = directory.length() < limit ? directory.length() : limit;
+	kgp_sdk_libc::memcpy(dirNameBuf, directory.c_str(), count);
 
-	if(FileSystemTask->Object().dir.length() > symbolsOnLine(Font::fntSystem))
+	if(FileSystemTask->Object().dir.length() > Font::symbolsOnLine(Font::fntSystem))
 	{
-		dirNameBuf[symbolsOnLine(Font::fntSystem) - 2] = '.';
-		dirNameBuf[symbolsOnLine(Font::fntSystem) - 3] = '.';
-		dirNameBuf[symbolsOnLine(Font::fntSystem) - 4] = '.';
+		dirNameBuf[Font::symbolsOnLine(Font::fntSystem) - 2] = '.';
+		dirNameBuf[Font::symbolsOnLine(Font::fntSystem) - 3] = '.';
+		dirNameBuf[Font::symbolsOnLine(Font::fntSystem) - 4] = '.';
 	}
 
 	DisplayTask->StringOut(4, 0, Font::fntSystem, Font::fnsNormal, dirNameBuf);
 	DisplayTask->StringOut(4, 1, Font::fntSystem, Font::fnsNormal, (uint8_t*)FileSystemTask->Object().name.c_str());
+
+#endif
 }

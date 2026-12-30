@@ -1,11 +1,12 @@
-#ifdef __MONO_MOD__
+#include "backend.h"
+#if CP100FX_DSP3
 #include "parameters.h"
 #include "frame.h"
 
 namespace DspControl {
 void MasterSettings::apply(const Parameter& command)
 {
-    if (validate(command) != SubmitResult::Valid) return;
+    if (command.module != WIRE_MASTER || validate(command) != SubmitResult::Valid) return;
     if (command.address == WIRE_LEVEL) level = command.value;
     else expression = command.value;
 }
@@ -35,6 +36,31 @@ bool writeParameter(const Parameter& command)
     uint8_t data[2];
     DspFrame::writeU16LE(data, command.value);
     return DspFrame::write(command.module, command.address, data, unsigned(command.width));
+}
+
+bool readSlotStatus(WireModule module, SlotStatus& status)
+{
+    uint8_t body[SLOT_STATUS_BYTES];
+    if (!wire_is_slot(module) || !DspFrame::read(module, SLOT_STATUS, body, sizeof body) ||
+        body[SLOT_RESULT_OFFSET] > SLOT_UNSUPPORTED || body[SLOT_PARAM_OFFSET] >= SLOT_SCALAR_COUNT)
+        return false;
+    status.sequence = DspFrame::readU16LE(body + SLOT_SEQ_OFFSET);
+    status.parameter = body[SLOT_PARAM_OFFSET];
+    status.result = body[SLOT_RESULT_OFFSET];
+    status.value = DspFrame::readU16LE(body + SLOT_VALUE_OFFSET);
+    status.boundType = DspFrame::readU16LE(body + SLOT_BOUND_OFFSET);
+    return status.boundType <= TYPE_NAM_A2LIGHT;
+}
+
+bool writePresetMode(uint16_t mode, uint16_t& active, uint16_t& result)
+{
+    uint8_t body[MODE_STATUS_BYTES];
+    if (!writeParameter({WIRE_SYSTEM, WIRE_PRESET_MODE, Width::U16, mode}) ||
+        !DspFrame::read(WIRE_SYSTEM, WIRE_PRESET_MODE, body, sizeof body) ||
+        DspFrame::readU16LE(body + 2) != mode) return false;
+    active = DspFrame::readU16LE(body);
+    result = DspFrame::readU16LE(body + 4);
+    return active <= WIRE_A2FULL && result <= SLOT_UNSUPPORTED;
 }
 
 bool sendChanges(const MasterSettings& requested, const MasterSettings& sent)

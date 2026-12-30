@@ -1,4 +1,5 @@
 #include "parameter_setter.h"
+#include "../dsp_control/backend.h"
 #include "gate_setters.h"
 
 #include "console_helpers.h"
@@ -52,22 +53,38 @@ TGateDesc GateDesc = {
 
 void gate_on_setter(uint32_t value)
 {
-	default_param_setter(onParamDesc, value);
+	#if CP100FX_DSP3
+    setModuleParameter(onParamDesc, {SLOT_GATE,TYPE_GATE,SLOT_ENABLE}, value);
+#else
+    default_param_setter(onParamDesc, value);
+#endif
 }
 
 void gate_threshold_setter(uint32_t value)
 {
-	default_param_setter(thresholdParamDesc, value);
+	#if CP100FX_DSP3
+    setModuleParameter(thresholdParamDesc, {SLOT_GATE,TYPE_GATE,GATE_THRESHOLD_BYTE}, value);
+#else
+    default_param_setter(thresholdParamDesc, value);
+#endif
 }
 
 void gate_attack_setter(uint32_t value)
 {
-	default_param_setter(attackParamDesc, value);
+	#if CP100FX_DSP3
+    setModuleParameter(attackParamDesc, {SLOT_GATE,TYPE_GATE,GATE_ATTACK_BYTE}, value);
+#else
+    default_param_setter(attackParamDesc, value);
+#endif
 }
 
 void gate_decay_setter(uint32_t value)
 {
-	default_param_setter(decayParamDesc, value);
+	#if CP100FX_DSP3
+    setModuleParameter(decayParamDesc, {SLOT_GATE,TYPE_GATE,GATE_DECAY_BYTE}, value);
+#else
+    default_param_setter(decayParamDesc, value);
+#endif
 }
 
 void set_gate_handlers(TTranslator *translate)

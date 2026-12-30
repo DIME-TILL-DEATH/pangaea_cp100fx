@@ -6,7 +6,7 @@
 class EqGraphMenu: public AbstractMenu
 {
 public:
-	EqGraphMenu(AbstractMenu* parent);
+	EqGraphMenu(AbstractMenu* parent, uint8_t slot = 0xff);
 
 	void show(TShowMode showMode = FirstShow) override;
 	void task() override;
@@ -29,7 +29,9 @@ private:
 	bool updateResponse{false};
 	void printPage();
 
-	int8_t* eqFreq_ptr[8];
+	uint8_t eqSlot;
+	int8_t frequency() const;
+	void change(bool up);
 	int8_t minParamVal[8];
 	int8_t maxParamVal[8];
 

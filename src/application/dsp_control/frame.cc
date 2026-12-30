@@ -1,4 +1,5 @@
-#ifdef __MONO_MOD__
+#include "backend.h"
+#if CP100FX_DSP3
 #include "frame.h"
 #include "bus.h"
 
@@ -13,7 +14,8 @@ static bool transfer(uint8_t address, uint8_t parameter, const uint8_t *tx, uint
 #ifdef __DEV_BOARD__
     error = nullptr;
 #endif
-    if (!size || size > WIRE_MAX_BODY || size != wire_length(address, parameter)) {
+    if (!size || size > WIRE_MAX_BODY || (rx && size > WIRE_MAX_READ_BODY) ||
+        size != wire_length(address, parameter)) {
 #ifdef __DEV_BOARD__
         note("SPI frame size");
 #endif
@@ -25,7 +27,9 @@ static bool transfer(uint8_t address, uint8_t parameter, const uint8_t *tx, uint
 #endif
         return false;
     }
-    uint8_t received[WIRE_MAX_BODY], ignore;
+    // Only read responses need atomic publication. Do not put a bulk-sized
+    // scratch array on the small TSharcTask stack or copy discarded MISO.
+    uint8_t received[WIRE_MAX_READ_BODY], ignore;
     bool ok = DspBus::exchange(address, ignore) && DspBus::exchange(parameter, ignore);
 #ifdef __DEV_BOARD__
     if (!ok) note("SPI header error");
@@ -39,7 +43,7 @@ static bool transfer(uint8_t address, uint8_t parameter, const uint8_t *tx, uint
     // If the read bit is corrupted, padding must not be a valid gain.
     constexpr uint8_t readPadding = 0xff;
     for (unsigned i = 0; ok && i < size; ++i)
-        ok = DspBus::exchange(tx ? tx[i] : readPadding, received[i]);
+        ok = DspBus::exchange(tx ? tx[i] : readPadding, rx ? received[i] : ignore);
 #ifdef __DEV_BOARD__
     if (!ok) note("SPI body error");
 #endif

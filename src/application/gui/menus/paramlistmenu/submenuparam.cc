@@ -75,8 +75,7 @@ void SubmenuParam::select(bool& encoderSelected)
 	if(m_submenuCreationFunction)
 	{
 		AbstractMenu* newSubMenu = m_submenuCreationFunction(m_parentMenu);
-		currentMenu = newSubMenu;
-		newSubMenu->show();
+		m_parentMenu->showChild(newSubMenu);
 	}
 }
 

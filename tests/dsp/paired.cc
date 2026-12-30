@@ -13,6 +13,8 @@ extern "C" {
 #include "audio/audio.h"
 #include "audio/audio_perf.h"
 #include "audio/meters.h"
+#include "dsp/dsp_chain.h"
+#include "modules/gate/gate.h"
 }
 
 TickType_t ticks;
@@ -142,7 +144,7 @@ int main(int argc, char **)
     assert(validate({WIRE_MASTER, WIRE_LEVEL, Width::U8, 128}) == SubmitResult::OutOfRange);
     assert(!writeParameter({WIRE_MASTER, WIRE_PARAMS, Width::U16, 0x1234}));
     assert(!writeParameter({WIRE_SYSTEM, WIRE_INFO, Width::U8, 1}));
-    assert(!writeParameter({WIRE_NAM, WIRE_LEVEL, Width::U8, 1}));
+    assert(!writeParameter({WIRE_NAM, 0x7f, Width::U8, 1}));
     assert(probe());
     uint32_t budget = 123;
     assert(readBudget(budget) && budget == 262144);
@@ -301,10 +303,47 @@ int main(int argc, char **)
     CODEC_Mute();
     run(true,205);
     assert(pdn && session.online && writes[writes.size()-2]==0xa102);
+    cp100fx_dsp_chain_init();
+    const auto gateStart = headers.size();
     extern void testAccessors();
     testAccessors();
+    unsigned gateFrames = 0;
+    for (auto i = gateStart; i < headers.size(); ++i)
+        if ((headers[i] >> 8) == WIRE_GATE)
+            gateFrames |= 1u << (headers[i] & 255u);
+    assert(gateFrames == 30u && cp100fx_gate.needs_process(cp100fx_dsp_context(CP100FX_DSP_MODULE_GATE)));
+    int l[32], r[32], outL[32], outR[32];
+    for (unsigned i=0;i<32;++i) l[i]=r[i]=1000;
+    for (unsigned i=0;i<4;++i) cp100fx_dsp_chain_process(l,r,outL,outR,32);
+    assert(outL[31]==0 && outR[31]==0);
+    assert(writeParameter({WIRE_GATE,GATE_ENABLE,Width::U16,0}));
+    for (unsigned i=0;i<4;++i) cp100fx_dsp_chain_process(l,r,outL,outR,32);
+    assert(!cp100fx_gate.needs_process(cp100fx_dsp_context(CP100FX_DSP_MODULE_GATE)) && outL[31]>0 && outR[31]>0);
     extern void testNam();
     testNam();
+    // Drive the foreground allocator and audio boundary as the board would.
+    cp100fx_dsp_chain_init();
+    session.selectType(1,TYPE_CHORUS,true,ticks);
+    session.selectType(6,TYPE_CHORUS,true,ticks);
+    auto serviceFx = [&]() {
+        control_poll();
+        cp100fx_dsp_chain_process(l,r,outL,outR,32);
+        step(true,TAP_INPUT);
+    };
+    for (unsigned i=0;i<160;++i) serviceFx();
+    assert(session.online);
+    assert(cp100fx_dsp_bound_type(CP100FX_DSP_MODULE_FX1)==TYPE_CHORUS);
+    assert(cp100fx_dsp_bound_type(CP100FX_DSP_MODULE_FX2)==TYPE_CHORUS);
+    assert(cp100fx_dsp_context(CP100FX_DSP_MODULE_FX1)!=cp100fx_dsp_context(CP100FX_DSP_MODULE_FX2));
+    session.selectType(1,TYPE_FLANGER,true,ticks);
+    for (unsigned i=0;i<160;++i) serviceFx();
+    assert(cp100fx_dsp_bound_type(CP100FX_DSP_MODULE_FX1)==TYPE_FLANGER);
+    assert(cp100fx_dsp_bound_type(CP100FX_DSP_MODULE_FX2)==TYPE_CHORUS);
+    session.selectType(1,TYPE_NONE,false,ticks);
+    session.selectType(6,TYPE_NONE,false,ticks);
+    for (unsigned i=0;i<160;++i) serviceFx();
+    assert(cp100fx_dsp_bound_type(CP100FX_DSP_MODULE_FX1)==TYPE_NONE);
+    assert(cp100fx_dsp_bound_type(CP100FX_DSP_MODULE_FX2)==TYPE_NONE);
     assert(starts==ends);
     std::printf("Paired transport and codec restart PASS (%s first, %u selections)\n",
         dspFirst ? "DSP" : "MCU", starts);

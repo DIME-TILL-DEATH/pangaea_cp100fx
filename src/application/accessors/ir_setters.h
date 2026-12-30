@@ -48,6 +48,9 @@ void ir_pan2_setter(uint32_t value);
 
 void ir_cab_setter(uint32_t value);
 void ir_cab_restore(uint32_t value);
+#ifdef __MONO_MOD__
+void ir_cab_restore_finish(uint32_t value, bool success);
+#endif
 
 void set_ir_handlers(TTranslator *translator);
 

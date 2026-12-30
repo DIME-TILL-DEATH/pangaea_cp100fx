@@ -2,7 +2,7 @@
 #define MAINMENU_H_
 
 #include "abstractmenu.h"
-#include "modulesmenu.h"
+#include "legacymodulesmenu.h"
 
 #include "preset.h"
 
@@ -38,7 +38,7 @@ public:
 	const Preset::TPresetBrief* selectedPresetBrief() { return &m_selectedPresetBrief; }
 
 private:
-//	ModulesMenu modulesMenu{this};
+//	LegacyModulesMenu modulesMenu{this};
 
 	Preset::TPresetBrief m_selectedPresetBrief;
 	uint8_t m_preselectedPresetNum;

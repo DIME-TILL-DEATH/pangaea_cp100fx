@@ -5,6 +5,19 @@
 #include "modules.h"
 
 #include "ff.h"
+#include "storage.h"
+
+namespace {
+// A complete FAT transaction must finish before USB can claim DataFlash.
+// This also works for the legacy TIM7 save ISR without an RTOS mutex.
+class FlashAccess {
+    bool acquired;
+public:
+    FlashAccess() : acquired(storage_app_enter()) {}
+    ~FlashAccess() { if (acquired) storage_app_leave(); }
+    explicit operator bool() const { return acquired; }
+};
+}
 
 #ifdef __DEV_BOARD__
 static bool settingsAvailable;
@@ -12,6 +25,9 @@ static bool settingsAvailable;
 
 void EEPROM_Start()
 {
+    FlashAccess access;
+    if (!access) return;
+
 	DIR dir;
 	FATFS fs;
 	FIL file;
@@ -81,6 +97,9 @@ void EEPROM_Start()
 
 void EEPROM_SaveSystemData(void)
 {
+    FlashAccess access;
+    if (!access) return;
+
 #ifdef __DEV_BOARD__
     if (!settingsAvailable) return;
 #endif
@@ -104,6 +123,8 @@ void EEPROM_SaveSystemData(void)
 
 void EEPROM_DelayedSaveSystemData()
 {
+    if (storage_is_exported()) return;
+
 	TIM_ClearFlag(TIM7, TIM_FLAG_Update);
 	TIM_SetCounter(TIM7, 0);
 	TIM_ITConfig(TIM7, TIM_IT_Update, ENABLE);
@@ -112,6 +133,9 @@ void EEPROM_DelayedSaveSystemData()
 
 bool EEPROM_LoadPreset(uint8_t numPreset, Preset::TPresetData* loadPreset)
 {
+    FlashAccess access;
+    if (!access) return false;
+
 	char fna[_MAX_LFN];
 	FRESULT fs_res;
 	FATFS fs;
@@ -143,6 +167,9 @@ bool EEPROM_LoadPreset(uint8_t numPreset, Preset::TPresetData* loadPreset)
 
 bool EEPROM_LoadPresetBrief(uint8_t presetNum, Preset::TPresetBrief* presetData)
 {
+    FlashAccess access;
+    if (!access) return false;
+
 	char fna[_MAX_LFN];
 	FRESULT fs_res;
 	FATFS fs;
@@ -181,6 +208,9 @@ bool EEPROM_LoadPresetBrief(uint8_t presetNum, Preset::TPresetBrief* presetData)
 
 bool EEPROM_LoadPresetHeader(uint8_t presetNum, Preset::TPresetHeader* presetData)
 {
+    FlashAccess access;
+    if (!access) return false;
+
 	char fna[_MAX_LFN];
 	FRESULT fs_res;
 	FATFS fs;
@@ -208,6 +238,9 @@ bool EEPROM_LoadPresetHeader(uint8_t presetNum, Preset::TPresetHeader* presetDat
 
 bool EEPROM_LoadCabData(uint8_t presetNum, uint8_t* buf, uint8_t* cab1Name, uint8_t* cab2Name)
 {
+    FlashAccess access;
+    if (!access) return false;
+
 	char fna[_MAX_LFN];
 	FRESULT fs_res;
 	FATFS fs;
@@ -260,6 +293,9 @@ bool EEPROM_LoadCabData(uint8_t presetNum, uint8_t* buf, uint8_t* cab1Name, uint
 
 void EEPROM_SavePreset(uint8_t numPreset, Preset::TPresetData* savePreset)
 {
+    FlashAccess access;
+    if (!access) return;
+
 	char fna[_MAX_LFN];
 	FATFS fs;
 	FIL file;
@@ -283,6 +319,9 @@ void EEPROM_SavePreset(uint8_t numPreset, Preset::TPresetData* savePreset)
 
 void EEPROM_SavePresetHeader(uint8_t numPreset, Preset::TPresetHeader* presetData)
 {
+    FlashAccess access;
+    if (!access) return;
+
 	char fna[_MAX_LFN];
 	FATFS fs;
 	FIL file;
@@ -306,6 +345,9 @@ void EEPROM_SavePresetHeader(uint8_t numPreset, Preset::TPresetHeader* presetDat
 
 void EEPROM_SaveCabData(uint8_t presetNum, uint8_t* cabData, uint8_t* cab1Name, uint8_t* cab2Name)
 {
+    FlashAccess access;
+    if (!access) return;
+
 	if(!cabData) return;
 
 	char fna[_MAX_LFN];
@@ -366,6 +408,9 @@ void EEPROM_SaveCabData(uint8_t presetNum, uint8_t* cabData, uint8_t* cab1Name, 
 
 void EEPROM_ErasePreset(uint8_t presetNum)
 {
+    FlashAccess access;
+    if (!access) return;
+
 	presetNum++;
 	FATFS fs;
 

@@ -54,7 +54,7 @@ void TSDTestTask::Code()
 #ifdef __MONO_MOD__
                 // Let an active read unwind before taking the SDIO driver down.
                 FileSystemTask->cardRemoved();
-                while (FileSystemTask->namBusy()) Delay(1);
+                while (FileSystemTask->namBusy() || FileSystemTask->irWorking()) Delay(1);
 #endif
                 FileSystemTask->SendCommand(TFsBrowser::bcFsUmount);
                 SD_DeInit();

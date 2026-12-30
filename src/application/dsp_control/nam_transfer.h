@@ -1,5 +1,5 @@
 #pragma once
-#include "wire.h"
+#include "bulk_transfer.h"
 #include <stdint.h>
 
 namespace Nam {
@@ -9,20 +9,12 @@ enum class Result : uint8_t {
     InvalidJson, NoFull, AmbiguousFull, NoMemory
 };
 
-struct Request {
-    uint8_t parameter;
-    uint8_t body[NAM_DATA_BYTES];
-};
+using Request = DspControl::BulkRequest;
+using Status = DspControl::BulkStatus;
+using Link = DspControl::BulkLink;
 
-struct Status {
-    uint16_t id, next;
-    uint32_t crc;
-    uint8_t state, error;
-    bool valid;
-};
-
-// Called only by TSharcTask, on an established session.
-Status exchange(const Request& request);
+// Existing NAM-specific callers share the same transport as IR.
+inline Status exchange(const Request& request) { return DspControl::exchangeBulk(request); }
 
 class Source {
 public:
@@ -41,11 +33,6 @@ public:
 class Progress {
 public:
     virtual void progress(Result state, unsigned percent) = 0;
-};
-
-class Link {
-public:
-    virtual Status namTransaction(const Request& request) = 0;
 };
 
 // One producer, one bounded request in flight. Id zero is reserved.

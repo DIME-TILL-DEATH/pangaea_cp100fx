@@ -1,4 +1,5 @@
-#ifdef __MONO_MOD__
+#include "backend.h"
+#if CP100FX_DSP3
 #include "appdefs.h"
 #include "semphr.h"
 #include "bus.h"
@@ -67,11 +68,15 @@ bool audioReady()
 bool waitSignal(bool level)
 {
     const TickType_t start = xTaskGetTickCount();
+    // A long bulk write may be CRC-checked and unpacked under continuous
+    // audio ISR preemption before READY returns low. This is a failure
+    // bound, not an added delay on successful transactions.
+    const TickType_t limit = level ? timeout : pdMS_TO_TICKS(20) + 1;
     while (high() != level) {
         const TickType_t elapsed = xTaskGetTickCount() - start;
-        if (elapsed >= timeout) return false;
+        if (elapsed >= limit) return false;
         // A stale event may wake us, only the held pin level advances a phase.
-        xSemaphoreTake(edge, timeout - elapsed);
+        xSemaphoreTake(edge, limit - elapsed);
     }
     return true;
 }
@@ -92,9 +97,9 @@ bool begin()
     if (high() || idleRises != observedRises || !waitSpi(SPI_SR_BSY, 0)) return false;
     codecConfig = SPI2->CR1;
     SPI2->CR1 = codecConfig & ~SPI_CR1_SPE;
-    // Mode 3, 8-bit, two lines, software NSS. APB1/16 = 2.625 MHz.
+    // Mode 3, 8-bit, two lines, software NSS. APB1/2 = 21 MHz at APB1=42 MHz.
     const uint16_t mode = SPI_CR1_MSTR | SPI_CR1_SSM | SPI_CR1_SSI |
-        SPI_CR1_CPOL | SPI_CR1_CPHA | SPI_BaudRatePrescaler_16;
+        SPI_CR1_CPOL | SPI_CR1_CPHA | SPI_BaudRatePrescaler_2;
     SPI2->CR1 = mode;
     (void)SPI2->DR;
     (void)SPI2->SR;

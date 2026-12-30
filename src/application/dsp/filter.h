@@ -31,7 +31,7 @@ extern float freqPoints[];
 extern float eqResponsePoints[];
 
 void calcEqPoints();
-void calcEqResponse();
+void calcEqResponse(uint8_t slot = 0xff);
 TFilterCoefs calcFilterCoefs(TFilterType filterType, float freq, float gain, float Q);
 float calcFilterResponse(float f, TFilterCoefs coefs);
 

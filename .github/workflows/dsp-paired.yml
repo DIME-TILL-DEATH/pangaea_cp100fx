@@ -1,0 +1,19 @@
+name: Paired DSP regression
+on:
+  push:
+    branches: [dev, feature/ir-control]
+  workflow_dispatch:
+jobs:
+  paired:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: pangaea_cp100fx
+      - uses: actions/checkout@v4
+        with:
+          repository: DIME-TILL-DEATH/cp100fx-SHARC
+          ref: 4b4910a861c385b6e1a43dfb2cfcb076731bf10b
+          path: cp100fx-SHARC
+      - run: sh tests/dsp/run.sh
+        working-directory: pangaea_cp100fx

@@ -1,15 +1,12 @@
 #include "usbmenu.h"
 
-#include "codec.h"
-
 #include "ui_task.h"
 #include "display_task.h"
 #include "usb_task.h"
-#include "sharc_task.h"
-#include "console_task.h"
+#include "../../usb/device.h"
 
 const uint8_t UsbMenu::strUsbMenu[][19];
-const uint8_t UsbMenu::strPositions[3];
+const uint8_t UsbMenu::strPositions[4];
 
 UsbMenu::UsbMenu(AbstractMenu* parent)
 {
@@ -21,20 +18,32 @@ void UsbMenu::show(TShowMode showMode)
 {
 	currentMenu = this;
 
+	connectionStarted = false;
 	m_countOff = 20;
 	autoconnectOn = true;
 
 	DisplayTask->Clear();
-	DisplayTask->StringOut(strPositions[0], 0, Font::fntSystem, Font::fnsNormal, &strUsbMenu[0][0]);
-	DisplayTask->StringOut(strPositions[1], 1, Font::fntSystem, Font::fnsNormal, &strUsbMenu[1][0]);
-	DisplayTask->StringOut(strPositions[2], 3, Font::fntSystem, Font::fnsNormal, &strUsbMenu[2][0]);
-	DisplayTask->ParamIndNum(strPositions[2] + 18*6, 3, m_countOff);
+	for(uint8_t i = 0; i < 3; ++i)
+		DisplayTask->StringOut(strPositions[i], i, Font::fntSystem, Font::fnsNormal, &strUsbMenu[i][0]);
+
+	DisplayTask->StringOut(strPositions[3], 3, Font::fntSystem, Font::fnsNormal, &strUsbMenu[3][0]);
+	DisplayTask->ParamIndNum(strPositions[3] + 18*6, 3, m_countOff/2);
 }
 
 void UsbMenu::task()
 {
-	if(usbConnected) return;
+	if(isConnected()) return;
 
+	if(!Usb::cablePresent()) {
+		topLevelMenu->returnFromChildMenu(TReturnMode::KeepChild);
+		return;
+	}
+
+	if(connectionStarted) {
+		// Backend could not acquire storage or allocate its RTOS objects.
+		show(ReturnShow);
+		autoconnectOn = false;
+	}
 
 	DisplayTask->StringOut(strPositions[m_parNum], m_parNum, Font::fntSystem, FONT_BLINKING, &strUsbMenu[m_parNum][0]);
 
@@ -45,7 +54,7 @@ void UsbMenu::task()
 			if(m_countOff > 0)
 			{
 				m_countOff--;
-				DisplayTask->ParamIndNum(strPositions[2] + 18*6, 3, m_countOff/2);
+				DisplayTask->ParamIndNum(strPositions[3] + 18*6, 3, m_countOff/2);
 			}
 			else
 			{
@@ -55,34 +64,32 @@ void UsbMenu::task()
 	}
 	else
 	{
-		DisplayTask->ClearString(0, 3, Font::fntSystem, 22*6);
+		DisplayTask->ClearString(0, 3, Font::fntSystem, 21*6);
 	}
 }
 
 void UsbMenu::encoderPressed()
 {
+	if(isConnected() || !Usb::cablePresent()) return;
+
 	usb_connect_type = static_cast<TUsbTask::TMode>(m_parNum);
-	usbConnected = true;
+	if(!startUsb()) return;
+	connectionStarted = true;
 
 	switch(usb_connect_type)
 	{
 		case TUsbTask::mMSC:
 		{
-			CODEC_Mute();
-			SharcTask->setParameter(DSP_ADDRESS_TUNER_PROCESS, 0, 0);
-
 			DisplayTask->Clear();
-			DisplayTask->StringOut(6, 1, Font::fntSystem, Font::fnsNormal, (uint8_t*)"cp100fx connected as");
-			DisplayTask->StringOut(30, 2, Font::fntSystem, Font::fnsNormal, (uint8_t*)"mass storage");
+			DisplayTask->StringOut(6, 1, Font::fntSystem, Font::fnsNormal, (uint8_t*)"CP100FX connected as");
+			DisplayTask->StringOut(30, 2, Font::fntSystem, Font::fnsNormal, (uint8_t*)"Mass storage");
 			break;
 		}
 
 		case TUsbTask::mCDC:
+		case TUsbTask::mAudio:
 		{
-			DisplayTask->Clear();
-			DisplayTask->StringOut(6, 1, Font::fntSystem, Font::fnsNormal, (uint8_t*)"cp100fx connected as");
-			DisplayTask->StringOut(34, 2, Font::fntSystem, Font::fnsNormal, (uint8_t*)"serial port");
-
+			// Serial and audio leave the normal processor UI available.
 			currentMenu = topLevelMenu;
 			topLevelMenu->returnFromChildMenu(AbstractMenu::TReturnMode::KeepChild);
 
@@ -90,16 +97,17 @@ void UsbMenu::encoderPressed()
 		}
 	}
 
-	startUsb();
 }
 
 void UsbMenu::encoderClockwise()
 {
-	if(usbConnected) return;
+	if(isConnected()) return;
 
-	if(m_parNum < 1) m_parNum++;
-
-	DisplayTask->StringOut(strPositions[0], 0, Font::fntSystem, Font::fnsNormal, &strUsbMenu[0][0]);
+	if(m_parNum < 2)
+	{
+		DisplayTask->StringOut(strPositions[m_parNum], m_parNum, Font::fntSystem, Font::fnsNormal, &strUsbMenu[m_parNum][0]);
+		++m_parNum;
+	}
 	restartBlinking(0);
 
 	autoconnectOn = false;
@@ -107,37 +115,24 @@ void UsbMenu::encoderClockwise()
 
 void UsbMenu::encoderCounterClockwise()
 {
-	if(usbConnected) return;
+	if(isConnected()) return;
 
-	if(m_parNum > 0) m_parNum--;
-
-	DisplayTask->StringOut(strPositions[1], 1, Font::fntSystem, Font::fnsNormal, &strUsbMenu[1][0]);
+	if(m_parNum > 0)
+	{
+		DisplayTask->StringOut(strPositions[m_parNum], m_parNum, Font::fntSystem, Font::fnsNormal, &strUsbMenu[m_parNum][0]);
+		--m_parNum;
+	}
 	restartBlinking(0);
 
 	autoconnectOn = false;
 }
 
-void UsbMenu::startUsb()
+bool UsbMenu::startUsb()
 {
-	if(usb_connect_type == TUsbTask::mCDC)
-	{
-		UsbTask = new TUsbTask(TUsbTask::mCDC);
-	}
-	else
-	{
-		UsbTask = new TUsbTask(TUsbTask::mMSC);
-	}
-
-	UsbTask->Create("USB", 10*configMINIMAL_STACK_SIZE, 0);
+	return UsbTask && UsbTask->start(usb_connect_type);
 }
 
 void UsbMenu::stopUsb()
 {
-	usbConnected = false;
-	delete UsbTask;
-	UsbTask = nullptr;
-
-
-//	currentMenu = topLevelMenu;
-//	topLevelMenu->returnFromChildMenu(TReturnMode::KeepChild);
+	if(UsbTask) UsbTask->requestStop();
 }

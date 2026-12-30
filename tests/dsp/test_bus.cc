@@ -23,7 +23,7 @@ int main()
     readyHigh = true;
     assert(!DspBus::begin() && regs.CR1==codec && !selected);
     readyHigh = false;
-    assert(DspBus::begin() && selected && regs.CR1==0x35f);
+    assert(DspBus::begin() && selected && regs.CR1==0x347);
     LED_SetState(LED_FX_RED, ENABLED);
     assert(selected);
     uint8_t rx;

@@ -1,50 +1,39 @@
 # CP100FX — STM32 firmware
 
-This repository contains the STM32-side firmware for the CP100FX guitar processor. The STM32 application manages product-level functions and coordinates the dedicated SHARC DSP in normal product modes.
+STM32F405 manages startup, panel/display, encoders, footswitches, MIDI, expression, presets, storage, USB and AK4621. Real-time audio processing runs on the ADSP-21489 in the separate [cp100fx-SHARC repository](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC).
 
-[Контракт управления](docs/control-architecture.md) описывает панель, USB Serial, MIDI, дескрипторы и передачу параметров. [Загрузка и SPI](docs/dsp-control.md) описывает платозависимые настройки и испытания.
+## Current dev
 
-[Выбор и загрузка A2-Full с карты памяти](docs/nam-browser.md) для DEV_BOARD и MONO.
+DEV_BOARD and MONO use [DSP3](docs/spi-control.md) with SHARC dev. A2-Full is the implemented profile: EQ1 → FX1 → NAM → Gate → IR → EQ2 → FX2 → RV (reserved). The device has independent EQ/FX instances, slot-based parameter management and a shared module catalogue. Classic and A2-Light are defined preset types, but switching the DSP3 audio profile and the new persistent preset format are not implemented. STEREO retains the legacy LDR and menu.
 
-## Responsibilities
-The STM32 firmware is responsible for:
-- startup and peripheral initialization;
-- display, user interface, encoders, footswitches and expression input;
-- preset and system settings management;
-- EEPROM, external flash and SD-card/file-system operations;
-- MIDI and controller handling;
-- AK4621 codec initialization;
-- in normal STEREO/MONO operation, loading SHARC firmware and transferring presets, cabinet/IR data and DSP parameters over SPI.
+The [control architecture](docs/control-architecture.md) describes the runtime model, module-owned schemas, preset configurations, existing UI/Console/MIDI setters, delivery and acknowledgement. Gate/IR retain the old public entry points; generic remote slot commands remain future work.
 
-The DSP audio processing runs on the ADSP-21489. It is not implemented in this repository.
+The A2-Full modules screen keeps six icons GT/FX1/NAM/IR/FX2/RV. FX groups open EQ and effect editors; CPU is the measured average Audio ISR load, not whole-core utilization. RV is a placeholder. [NAM](docs/nam-browser.md) and [IR4096](docs/ir-browser.md) browsers share filtered directory navigation, sorting, file count and unsupported-format warnings. Neither menu performs SPI or owns file buffers.
 
-## Two-repository architecture
+## Build and startup
 
-| Repository | Responsibility |
-|---|---|
-| [pangaea_cp100fx](https://github.com/DIME-TILL-DEATH/pangaea_cp100fx) | STM32 application, UI, storage, MIDI, codec control, SHARC boot and host-side protocol |
-| [cp100fx-SHARC](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC) | ADSP-21489 firmware, audio clocks, SPORT/DMA audio I/O, DSP processing and SHARC-side SPI protocol |
+Select `MODIFICATION` in src/options.mk, use the existing SDK_embedded sibling repository and clean when switching hardware:
 
-## Build variants and current development mode
+| MODIFICATION | LDR in src/application | Backend |
+|---|---|---|
+| DEV_BOARD | Pangaea_CP100FX_NAM_DEV.ldr | DSP3, SHARC DEV_BOARD |
+| MONO | Pangaea_CP100FX_NAM_MONO.ldr | DSP3, SHARC MONO_MODEL |
+| STEREO | Pangaea_CP100FX_stereo.ldr | legacy |
 
-Select the hardware variant using `MODIFICATION` in `src/options.mk`:
+`make -C src MODIFICATION=DEV_BOARD` or `make -C src MODIFICATION=MONO`. Supply the matching board-specific SPI Master Boot LDR from [SHARC dev](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/tree/dev). Upgrade both processors together; no fallback to an incompatible INFO signature. DEV_BOARD requires XP2-43 ↔ XP2-30.
 
-- `STEREO` — normal STM32-controlled SHARC boot and runtime SPI protocol.
-- `MONO` and `DEV_BOARD` use the [paired control protocol](docs/dsp-control.md) without automatically loading presets. Place `Pangaea_CP100FX_NAM_MONO.ldr` for MONO and `Pangaea_CP100FX_NAM_DEV.ldr` for DEV_BOARD in `src/application/`. Supply a binary SPI Master LDR built for the selected board. There is no fallback to either old mono image.
+The MCU sends LDR once, waits for READY, reads DSP3 INFO and writes MASTER/EXPRESSION 127/127 before starting the codec. Presets and containers are not loaded automatically. Compatible DXE reload through CCES restores scalars on reconnect without another LDR; NAM/IR files must be reloaded. [Startup, wiring and diagnostics](docs/dsp-control.md).
 
-## Where to start
-- [Agent instructions](AGENTS.md) — mandatory workflow and cross-repository rules.
-- [Input and DSP control review](docs/control-architecture.md) — proposed architecture and migration.
-- [Current handoff](Handoff.md) — current DEV_BOARD workflow, status and test limitations.
-- [STM32 startup](src/application/main.cc)
-- [SHARC interface and loader](src/application/periphery/sharc.cc)
-- [Codec setup](src/application/periphery/codec.cc)
-- [Build configuration](src/options.mk)
+## Verification
 
-## DEV_BOARD and MONO startup
+Run `sh tests/dsp/run.sh` with the two repositories side by side, `sh tests/codec/run.sh`, and `sh tests/usb/run.sh` for USB. [Latest pre-squash paired host CI](https://github.com/DIME-TILL-DEATH/pangaea_cp100fx/actions/runs/52729352068) passed; the workflow checks identical wire.h, real paired control code with host shims, slot assignment, menu behavior, directory navigation and NAM/IR transfer. STEREO syntax is checked separately. Owner confirmed the DEV_BOARD bring-up on 28.12.2026 and operation of the subsequent DSP3 scheme on the device. Exact target image and full coverage were not recorded; latest target build/stack/heap/MAP and complete board acceptance remain open.
 
-Build with `make -C src MODIFICATION=DEV_BOARD` or `make -C src MODIFICATION=MONO` and the sibling SDK_embedded. Use the [matching DSP](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/tree/dev) configured for DEV_BOARD or MONO_MODEL, respectively. Both images can coexist. Clean the build when switching boards. On DEV_BOARD connect XP2-43 to XP2-30.
+## USB
 
-The MCU sends the LDR once, waits for READY, reads DSP1 and writes MASTER/EXPRESSION 127/127 before starting the codec. A compatible DXE can subsequently replace the DSP program through CCES without resetting STM32. See [controls, startup and scope checks](docs/dsp-control.md).
+[TinyUSB 0.18.0](src/libusb/README.md) (MIT), vendored device-only subset with the SDK adapter. Three mutually exclusive profiles: Serial port (CDC + Notification), USB drive (exclusive DataFlash MSC), USB audio (UAC2 async explicit feedback, synthetic capture/playback sink). Physical I2S audio integration and composite CDC + UAC2 research remain separate. [USB design and acceptance](docs/usb-audio.md).
 
-Run `sh tests/dsp/run.sh` with both repositories side by side and `sh tests/codec/run.sh`. The owner confirmed the DEV_BOARD bring-up stage on 2026-12-28 after the SPI handshake fix. Startup diagnostics are always enabled for DEV_BOARD; a startup failure prevents the main menu until MCU restart. Detailed NAM switching and MONO qualification remain separate checks.
+## Documentation
+
+[Documentation index](docs/README.md) · [ROADMAP](ROADMAP.md) · [AGENTS](AGENTS.md) · [Handoff](Handoff.md) · [DIME Eclipse formatter](DIME-format.xml).
+
+Permanent preset storage is a separate [architecture design](docs/preset-persistent-storage-design.md), not the active file format.

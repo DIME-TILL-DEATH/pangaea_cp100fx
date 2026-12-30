@@ -1,4 +1,5 @@
 #include "parameter_setter.h"
+#include "../dsp_control/backend.h"
 #include "ir_setters.h"
 
 #include "console_helpers.h"
@@ -9,6 +10,11 @@
 
 #include "sharc_task.h"
 #include "filesystem_task.h"
+#ifdef __MONO_MOD__
+#include "display_task.h"
+#include "ui_task.h"
+#include "slot_parameters.h"
+#endif
 
 static TParamDescriptor onParamDesc = {
 	.ptr = &currentPreset.paramData.switches.cab,
@@ -75,19 +81,32 @@ TIrDesc IrDesc = {
 	.dummy = dummyDesc
 };
 
+
 void ir_on_setter(uint32_t value)
 {
-	default_param_setter(onParamDesc, value);
+	#if CP100FX_DSP3
+    setModuleParameter(onParamDesc, {SLOT_IR,TYPE_IR,SLOT_ENABLE}, value);
+#else
+    default_param_setter(onParamDesc, value);
+#endif
 }
 
 void ir_volume1_setter(uint32_t value)
 {
-	default_param_setter(vol1ParamDesc, value);
+	#if CP100FX_DSP3
+    setModuleParameter(vol1ParamDesc, {SLOT_IR,TYPE_IR,IR_VOLUME}, value);
+#else
+    default_param_setter(vol1ParamDesc, value);
+#endif
 }
 
 void ir_pan1_setter(uint32_t value)
 {
-	default_param_setter(pan1ParamDesc, value);
+	#if CP100FX_DSP3
+    setModuleParameter(pan1ParamDesc, {SLOT_IR,TYPE_IR,IR_PAN}, value);
+#else
+    default_param_setter(pan1ParamDesc, value);
+#endif
 }
 
 void ir_volume2_setter(uint32_t value)
@@ -102,6 +121,19 @@ void ir_pan2_setter(uint32_t value)
 
 void ir_cab_setter(uint32_t value)
 {
+#ifdef __MONO_MOD__
+    // FileSystemTask has already validated and activated the selected image.
+    if (value != 0) return;
+    const auto& name = FileSystemTask->Object().name;
+    kgp_sdk_libc::memcpy(currentPreset.cab1Data, tempCabBuffer, CAB_DATA_SIZE);
+    kgp_sdk_libc::memset(currentPreset.cab1Name, 0, CAB_NAME_STRING_SIZE);
+    const auto n = name.size() < CAB_NAME_STRING_SIZE - 1 ? name.size() : CAB_NAME_STRING_SIZE - 1;
+    kgp_sdk_libc::memcpy(currentPreset.cab1Name, name.c_str(), n);
+    currentPreset.cab1NameSize = n;
+    ir_on_setter(1);
+    console_printf("ir 0 set\r%s\n", name.c_str());
+#else
+
 	uint8_t cabNum = value;
 
 	// file preselected in browser
@@ -139,10 +171,39 @@ void ir_cab_setter(uint32_t value)
 	}
 
 	console_printf("ir %d set\r%s\n", cabNum, currentObject.name.c_str());
+#endif
 }
+
+#ifdef __MONO_MOD__
+void ir_cab_restore_finish(uint32_t value, bool success)
+{
+    const uint8_t enabled = currentPreset.cab1NameSize ? currentPreset.paramData.switches.cab : 0;
+    ir_volume1_setter(currentPreset.paramData.cab1.volume);
+    ir_pan1_setter(currentPreset.paramData.cab1.pan);
+
+    if (success) {
+        ir_on_setter(enabled);
+        console_printf("ir %d restore\r\n", unsigned(value));
+    } else {
+        ir_on_setter(0);
+        console_printf("ir %d restore error\r\n", unsigned(value));
+    }
+}
+#endif
 
 void ir_cab_restore(uint32_t value)
 {
+#ifdef __MONO_MOD__
+    if (value != 0 && value != 2) return;
+    if (FileSystemTask->irBusy()) {
+        console_printf("ir %d restore error\r\n", unsigned(value));
+        return;
+    }
+    FileSystemTask->SendCommand(TFsBrowser::bcRestoreImp);
+    const auto response = FileSystemTask->GetResponseBlocking();
+    ir_cab_restore_finish(value, response.responseType == TFileSystemTask::rpFileLoaded);
+#else
+
 	uint8_t cabNum = value;
 
 	if(cabNum == 0)
@@ -185,6 +246,7 @@ void ir_cab_restore(uint32_t value)
 	}
 
 	console_printf("ir %d restore\r\n", cabNum);
+#endif
 }
 
 void set_ir_handlers(TTranslator *translator)
@@ -194,6 +256,8 @@ void set_ir_handlers(TTranslator *translator)
 	translator->AddAccessorHandler("ir_v1", ir_volume1_setter);
 	translator->AddAccessorHandler("ir_p1", ir_pan1_setter);
 
+#ifndef __MONO_MOD__
 	translator->AddAccessorHandler("ir_v2", ir_volume2_setter);
 	translator->AddAccessorHandler("ir_p2", ir_pan2_setter);
+#endif
 }

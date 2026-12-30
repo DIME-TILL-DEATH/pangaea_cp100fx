@@ -6,31 +6,29 @@
 #include "modules.h"
 
 #include "display_task.h"
+#include "eqbinding.h"
 
 const uint8_t EqGraphMenu::paramNames[][3];
 const uint8_t EqGraphMenu::bandNames[][6];
 
-EqGraphMenu::EqGraphMenu(AbstractMenu *parent)
+EqGraphMenu::EqGraphMenu(AbstractMenu *parent, uint8_t slot) : eqSlot(slot)
 {
-	m_menuType = MENU_EQ_GRAPH;
-	topLevelMenu = parent;
+    m_menuType = MENU_EQ_GRAPH;
+    topLevelMenu = parent;
+    for (uint8_t i=0;i<5;++i) {
+        minParamVal[i] = -100;
+        maxParamVal[i] = 100;
+    }
+    minParamVal[5] = minParamVal[6] = 0;
+    maxParamVal[5] = maxParamVal[6] = 127;
+    minParamVal[7] = 0;
+    maxParamVal[7] = 1;
+}
 
-	for(uint8_t i=0; i<5; i++)
-	{
-		eqFreq_ptr[i] = (int8_t*)&currentPreset.paramData.eq_freq[i];
-		minParamVal[i] = -100;
-		maxParamVal[i] = 100;
-	}
-
-	eqFreq_ptr[5] = (int8_t*)&currentPreset.paramData.hpf;
-	eqFreq_ptr[6] = (int8_t*)&currentPreset.paramData.lpf;
-	eqFreq_ptr[7] = (int8_t*)&currentPreset.paramData.eq_pre_post;
-
-	minParamVal[5]=minParamVal[6] = 0;
-	maxParamVal[5]=maxParamVal[6] = 127;
-
-	minParamVal[7] = 0;
-	maxParamVal[7] = 1;
+int8_t EqGraphMenu::frequency() const
+{
+    const unsigned local = bandNum < 5 ? 7u+bandNum : bandNum == 7 ? 18u : bandNum;
+    return int8_t(EqBinding::get(eqSlot,local));
 }
 
 void EqGraphMenu::show(TShowMode showMode)
@@ -59,7 +57,7 @@ void EqGraphMenu::task()
 		{
 			DisplayTask->ClearString(9*6, i, Font::fntSystem, 13);
 		}
-		Filter::calcEqResponse();
+		Filter::calcEqResponse(eqSlot);
 		DisplayTask->EqResponse();
 
 		updateResponse = false;
@@ -81,132 +79,48 @@ void EqGraphMenu::encoderPressed()
 //	restartBlinking(1);
 }
 
-void EqGraphMenu::encoderClockwise()
+void EqGraphMenu::change(bool up)
 {
-	if(!encoderKnobSelected)
-	{
-		uint8_t avalaibleParams = bandNum < 5 ? 4 : 2;
-
-		if(paramNum < avalaibleParams-1) paramNum++;
-		restartBlinking(0);
-		printPage();
-	}
-	else
-	{
-		switch(paramNum)
-		{
-			case 0: if(bandNum < 7) bandNum++; break;
-			case 1:
-			{
-				int8_t a = *eqFreq_ptr[bandNum];
-
-				if(bandNum == 6)
-				{
-					if(a > minParamVal[bandNum]) a = BaseParam::encSpeedDec(a, minParamVal[bandNum]);
-				}
-				else
-				{
-					if(a < maxParamVal[bandNum]) a = BaseParam::encSpeedInc(a, maxParamVal[bandNum]);
-				}
-
-				*eqFreq_ptr[bandNum] = a;
-
-				switch(bandNum)
-				{
-					default: eq_freq_setter((bandNum << 16) | (a & 0xFF)); break;
-					case 5: hpf_freq_setter(*eqFreq_ptr[bandNum]); break;
-					case 6: lpf_freq_setter(*eqFreq_ptr[bandNum]); break;
-					case 7: eq_position_setter(*eqFreq_ptr[bandNum]); break;
-				}
-				break;
-			}
-			case 2:
-			{
-				if(bandNum >= 5) break;
-
-				if(currentPreset.paramData.eq_gain[bandNum] < 30)
-					currentPreset.paramData.eq_gain[bandNum]++;
-
-				eq_gain_setter((bandNum << 16) | currentPreset.paramData.eq_gain[bandNum]);
-
-				break;
-			}
-			case 3:
-			{
-				if(bandNum >= 5) break;
-
-				int8_t a = currentPreset.paramData.eq_q[bandNum];
-				if(a < 120) a = BaseParam::encSpeedInc(a, 60);
-
-				eq_q_setter((bandNum << 16) | (uint8_t)a);
-				break;
-			}
-		}
-		printPage();
-	}
+    if (!encoderKnobSelected) {
+        const unsigned last = bandNum < 5 ? 3u : 1u;
+        if (up && paramNum < last) ++paramNum;
+        if (!up && paramNum) --paramNum;
+        restartBlinking(0);
+        printPage();
+        return;
+    }
+    if (paramNum == 0) {
+        const unsigned last = EqBinding::showPrePost(eqSlot) ? 7u : 6u;
+        if (up && bandNum < last) ++bandNum;
+        if (!up && bandNum) --bandNum;
+    } else {
+        unsigned local;
+        int value, low, high;
+        bool increment = up;
+        if (paramNum == 1) {
+            local = bandNum < 5 ? 7u+bandNum : bandNum == 7 ? 18u : bandNum;
+            value = frequency();
+            low = minParamVal[bandNum];
+            high = maxParamVal[bandNum];
+            if (bandNum == 6) increment = !up;
+        } else if (paramNum == 2 && bandNum < 5) {
+            local = bandNum; value = EqBinding::get(eqSlot,local); low = 0; high = 30;
+        } else if (paramNum == 3 && bandNum < 5) {
+            local = 12u+bandNum; value = int8_t(EqBinding::get(eqSlot,local)); low = -60; high = 120;
+        } else return;
+        if (increment && value < high)
+            value = paramNum == 2 ? value+1 : BaseParam::encSpeedInc(value,high);
+        else if (!increment && value > low)
+            value = paramNum == 2 ? value-1 : BaseParam::encSpeedDec(value,low);
+        if (value > high) value = high;
+        if (value < low) value = low;
+        EqBinding::set(eqSlot,local,uint8_t(value));
+    }
+    printPage();
 }
 
-void EqGraphMenu::encoderCounterClockwise()
-{
-	if(!encoderKnobSelected)
-	{
-		if(paramNum > 0) paramNum--;
-		restartBlinking(0);
-		printPage();
-	}
-	else
-	{
-		switch(paramNum)
-		{
-			case 0: if(bandNum > 0) bandNum--; break;
-			case 1:
-			{
-				int8_t a = *eqFreq_ptr[bandNum];
-
-				if(bandNum == 6)
-				{
-					if(a < maxParamVal[bandNum]) a = BaseParam::encSpeedInc(a, maxParamVal[bandNum]);
-				}
-				else
-				{
-					if(a > minParamVal[bandNum]) a = BaseParam::encSpeedDec(a, minParamVal[bandNum]);
-				}
-
-				*eqFreq_ptr[bandNum] = a;
-				switch(bandNum)
-				{
-					default: eq_freq_setter((bandNum << 16) | (a & 0xFF)); break;
-					case 5: hpf_freq_setter(*eqFreq_ptr[bandNum]); break;
-					case 6: lpf_freq_setter(*eqFreq_ptr[bandNum]); break;
-					case 7: eq_position_setter(*eqFreq_ptr[bandNum]); break;
-				}
-				break;
-				break;
-			}
-			case 2:
-			{
-				if(bandNum >= 5) break;
-
-				if(currentPreset.paramData.eq_gain[bandNum] > 0)
-					currentPreset.paramData.eq_gain[bandNum]--;
-
-				eq_gain_setter((bandNum << 16) | currentPreset.paramData.eq_gain[bandNum]);
-				break;
-			}
-			case 3:
-			{
-				if(bandNum >= 5) break;
-
-				int8_t a = currentPreset.paramData.eq_q[bandNum];
-				if(a > -60) a = BaseParam::encSpeedDec(a, -60);
-
-				eq_q_setter((bandNum << 16) | (uint8_t)a);
-				break;
-			}
-		}
-		printPage();
-	}
-}
+void EqGraphMenu::encoderClockwise() { change(true); }
+void EqGraphMenu::encoderCounterClockwise() { change(false); }
 
 void EqGraphMenu::keyDown()
 {
@@ -215,19 +129,12 @@ void EqGraphMenu::keyDown()
 
 void EqGraphMenu::key3()
 {
-	switch(bandNum)
-	{
-		case 5: hpf_freq_setter(0); break;
-		case 6: lpf_freq_setter(0); break;
-		case 7: break;
-		default:
-		{
-			eq_gain_setter(15);
-			eq_freq_setter(0);
-			eq_q_setter(0);
-		}
-	}
-	printPage();
+    if (bandNum < 5) {
+        EqBinding::set(eqSlot,bandNum,15);
+        EqBinding::set(eqSlot,7u+bandNum,0);
+        EqBinding::set(eqSlot,12u+bandNum,0);
+    } else if (bandNum < 7) EqBinding::set(eqSlot,bandNum,0);
+    printPage();
 }
 
 void EqGraphMenu::printPage()
@@ -246,25 +153,25 @@ void EqGraphMenu::printPage()
 	{
 		DisplayTask->StringOut(0, 1, Font::fntSystem, (Font::TFontState)((paramNum==1) * Font::fnsHighlight), (uint8_t*)&"P:");
 
-		if(*eqFreq_ptr[bandNum]) DisplayTask->StringOut(paramXPos, 1, Font::fntSystem, Font::fnsNormal, (uint8_t*)&" PRE");
+		if(frequency()) DisplayTask->StringOut(paramXPos, 1, Font::fntSystem, Font::fnsNormal, (uint8_t*)&" PRE");
 		else DisplayTask->StringOut(paramXPos, 1, Font::fntSystem, Font::fnsNormal, (uint8_t*)&" POST");
 
 	}
 	else
 	{
 		DisplayTask->StringOut(0, 1, Font::fntSystem, (Font::TFontState)((paramNum==1) * Font::fnsHighlight), (uint8_t*)&paramNames[1]);
-		DisplayTask->EqFreq(paramXPos, 1, *eqFreq_ptr[bandNum], bandNum);
+		DisplayTask->EqFreq(paramXPos, 1, frequency(), bandNum);
 	}
 
 	if(bandNum<5)
 	{
 		DisplayTask->StringOut(0, 2, Font::fntSystem, (Font::TFontState)((paramNum==2) * Font::fnsHighlight), (uint8_t*)&paramNames[2]);
 		char numBuf[15];
-		ksprintf(numBuf, "%ddB", currentPreset.paramData.eq_gain[bandNum]-15);
+		ksprintf(numBuf, "%ddB", EqBinding::get(eqSlot,bandNum)-15);
 		DisplayTask->StringOut(paramXPos, 2, Font::fntSystem, Font::fnsNormal, (uint8_t*)numBuf);
 
 		DisplayTask->StringOut(0, 3, Font::fntSystem, (Font::TFontState)((paramNum==3) * Font::fnsHighlight), (uint8_t*)&paramNames[3]);
-		DisplayTask->EqQ(paramXPos, 3, (int8_t)currentPreset.paramData.eq_q[bandNum], bandNum);
+		DisplayTask->EqQ(paramXPos, 3, (int8_t)EqBinding::get(eqSlot,12u+bandNum), bandNum);
 	}
 	updateResponse = true;
 }

@@ -3,6 +3,10 @@
 
 #include "appdefs.h"
 #include "ff.h"
+#include "storage/directory_entries.h"
+#ifdef __MONO_MOD__
+#include "storage/ir_wav.h"
+#endif
 #include <vector>
 #include <algorithm>
 
@@ -25,6 +29,7 @@ typedef struct
 } fs_object_t;
 
 typedef vector<fs_object_t> fs_object_list_t;
+
 typedef void (*outstr_func_t)(const emb_string &string);
 
 class TFsBrowser
@@ -42,7 +47,9 @@ public:
 		bcLoadImp,
 		bcStartup,
 #ifdef __MONO_MOD__
-        bcNam,
+		bcNam,
+		bcRestoreImp,
+		bcIrUi,
 #endif
 	} browse_command_t;
 
@@ -51,15 +58,13 @@ public:
 
 	void Browse(browse_command_t browse_command, fs_object_t &object);
 
-
 	bool GetDataFromFile(uint8_t *cab_data, emb_string &err_msg);
 
 	emb_string CurrDir(bool collapsedPath = true) const;
-	inline const fs_object_list_t::iterator CurrentObject() const
+	const fs_object_t* CurrentObject() const
 	{
-		return curr_fs_object;
+		return currentObject.type == fotUnknown ? nullptr : &currentObject;
 	}
-
 
 	void ActionSelect(fs_object_t &object);
 	bool LoadImpulse(fs_object_t &object);
@@ -79,6 +84,10 @@ public:
 	void RenameObject(const fs_object_t &srcObject, const fs_object_t &dstObject);
 
 	const fs_object_list_t& List() const {return fs_object_list;}
+	DirectoryEntries::Position FilePosition() const;
+#ifdef __MONO_MOD__
+	Ir::WavFormat LastIrFormat() const { return irFormat; }
+#endif
 	void CollapseAbsPath(char *abs_path, emb_string &name, emb_string &level);
 
 	FRESULT FsMount(const emb_string &init_dir);
@@ -87,8 +96,10 @@ public:
 private:
 
 	fs_object_list_t fs_object_list;
-	fs_object_list_t::iterator curr_fs_object;
+	fs_object_t currentObject{};
+	DirectoryEntries::Position position{};
 
+	void move(DirectoryEntries::Step step, fs_object_t& object);
 
 	fs_object_t fs_created_file_object;
 
@@ -100,6 +111,11 @@ private:
 	FRESULT fs_res;
 
 	static constexpr uint8_t maxDisaplyObjects = 64;
+
+#ifdef __MONO_MOD__
+	Ir::WavFormat irFormat{};
+#endif
+
 	void UpdateDirList();
 	FRESULT DeleteDirectoryRecursive(const char* path);
 
@@ -107,10 +123,8 @@ private:
 	{
 		inline bool operator()(const fs_object_t &a, const fs_object_t &b) const
 		{
-			if(a.type==b.type)
-				return a.name<b.name;
-
-			return a.type>b.type;
+			return DirectoryEntries::compare(a.name.c_str(),a.type == fotDir,
+				b.name.c_str(), b.type == fotDir) < 0;
 		}
 		;
 	};

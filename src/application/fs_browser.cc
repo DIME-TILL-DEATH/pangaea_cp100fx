@@ -6,20 +6,63 @@
 
 #include "filesystem_task.h"
 #include "ui_task.h"
+#ifdef __MONO_MOD__
+#include "sharc_task.h"
+#include "dsp_control/ir_transfer.h"
+#include "storage/ir_wav.h"
+#endif
 
 //------------------------------------------------------------------------
 
 uint8_t TFsBrowser::impulseDirExist = 0;
 
+#ifdef __MONO_MOD__
+// One FileSystemTask producer for preview, confirmation and restore.
+static TFileSystemTask::TResponseType uploadIr(const uint8_t* pcm,
+											  TFileSystemTask::TResponseType success)
+{
+	static uint16_t id;
+	if (++id == 0) ++id;
+	// Re-entering the browser, confirming or restoring the same image
+	// must not write a second bank if DSP status already confirms its CRC.
+	switch (Ir::upload(pcm, IR_IMAGE_BYTES, *SharcTask, id, true))
+	{
+	case Ir::Result::Playing: return success;
+	case Ir::Result::LinkError: return TFileSystemTask::rpIrLinkError;
+	case Ir::Result::Timeout: return TFileSystemTask::rpIrTimeout;
+	case Ir::Result::Invalid: return TFileSystemTask::rpFileInvalid;
+	default: return TFileSystemTask::rpIrDspError;
+	}
+}
+#endif
+
 TFsBrowser::TFsBrowser()
 {
 	fs_object_list.reserve(maxDisaplyObjects);
+	currentObject.type = fotUnknown;
 };
 
 void TFsBrowser::Browse(const browse_command_t browse_command, fs_object_t& object)
 {
+    #ifdef __MONO_MOD__
+	irFormat = Ir::WavFormat{};
+    #endif
+	// An empty directory or removed card must never dereference the iterator.
+	if ((currentObject.type == fotUnknown) && (browse_command == bcCurrent ||
+		browse_command == bcPrev || browse_command == bcNext ||
+		browse_command == bcLoadImp || browse_command == bcAction)) {
+		object = fs_object_t{};
+		object.type = fotUnknown;
+		if (browse_command != bcCurrent)
+		{
+			TFileSystemTask::TResponse response{};
+			response.responseType = TFileSystemTask::rpFileInvalid;
+			FileSystemTask->SendResponse(response);
+		}
+		return;
+	}
 	emb_string tmp;
-	switch(browse_command)
+	switch (browse_command)
 	{
 		case bcFsMount:
 		{
@@ -36,7 +79,7 @@ void TFsBrowser::Browse(const browse_command_t browse_command, fs_object_t& obje
 
 		case bcCurrent:
 		{
-			object = *curr_fs_object;
+			object = currentObject;
 			break;
 		}
 
@@ -56,38 +99,52 @@ void TFsBrowser::Browse(const browse_command_t browse_command, fs_object_t& obje
 
 		case bcLoadImp:
 		{
+			object = currentObject;
 			ActionSelect(object);
 			break;
 		}
 
 		case bcAction:
 		{
-			TFileSystemTask::TResponse response;
+			TFileSystemTask::TResponse response{};
 
-			if(curr_fs_object->type == fotDir)
+			if(currentObject.type == fotDir)
 			{
 				// up to /IMPULSE imposible... oops...
-				if((curr_fs_object->dir=="0:IMPULSE") && (curr_fs_object->name==".."))
+				if((curr_dir_name=="IMPULSE" && curr_dir_level=="/") && (currentObject.name==".."))
 				{
 					object.name = "..";
 					object.type = fotDir;
 				}
 				else
 				{
-					SelectDir(*curr_fs_object);
-					object = *curr_fs_object;
+					SelectDir(currentObject);
+					if (currentObject.type != fotUnknown) object = currentObject;
+					else
+					{
+						object = fs_object_t{};
+						object.type = fotUnknown;
+					}
 				}
 
-				TFileSystemTask::TResponse response;
+				TFileSystemTask::TResponse response{};
 				response.responseType = TFileSystemTask::rpDirSelected;
 				FileSystemTask->SendResponse(response);
 				break;
 			}
 
-			if(curr_fs_object->type==fotFile)
+			if(currentObject.type==fotFile)
 			{
 				if(LoadImpulse(object))
 				{
+#ifdef __MONO_MOD__
+					response.responseType = uploadIr(tempCabBuffer, TFileSystemTask::rpFileSelected);
+					if (response.responseType != TFileSystemTask::rpFileSelected)
+					{
+						FileSystemTask->SendResponse(response);
+						break;
+					}
+#endif
 					emb_string tmp = global_path;
 					tmp.resize(_MAX_LFN);
 					kgp_sdk_libc::memcpy(currentPreset.currentImpulsePath, tmp.c_str(), _MAX_LFN);
@@ -100,7 +157,9 @@ void TFsBrowser::Browse(const browse_command_t browse_command, fs_object_t& obje
 					response.file.buffer = &tempCabBuffer[0];
 
 					kgp_sdk_libc::memset(response.file.name, 0 , CAB_NAME_STRING_SIZE);
-					kgp_sdk_libc::memcpy(response.file.name, object.name.c_str(), CAB_NAME_STRING_SIZE - 1);
+					kgp_sdk_libc::memcpy(response.file.name, object.name.c_str(),
+										object.name.size() < CAB_NAME_STRING_SIZE - 1 ?
+										object.name.size() : CAB_NAME_STRING_SIZE - 1);
 					response.file.name[CAB_NAME_STRING_SIZE - 1 - 1] = 0;
 				}
 				else
@@ -110,14 +169,29 @@ void TFsBrowser::Browse(const browse_command_t browse_command, fs_object_t& obje
 				FileSystemTask->SendResponse(response);
 				break;
 			}
+			// Even an unknown entry must complete the waiting request.
+			response.responseType = TFileSystemTask::rpFileInvalid;
+			FileSystemTask->SendResponse(response);
 			break;
 		}
 
+#ifdef __MONO_MOD__
+		case bcRestoreImp:
+		{
+			TFileSystemTask::TResponse response{};
+			response.responseType = currentPreset.cab1NameSize
+				? uploadIr(currentPreset.cab1Data, TFileSystemTask::rpFileLoaded)
+				: TFileSystemTask::rpFileLoaded;
+			FileSystemTask->SendResponse(response);
+			break;
+		}
+#endif
+
 		case bcStartup:
 		{
-			*curr_fs_object = object;
-			SelectDir(*curr_fs_object);
-			object = *curr_fs_object;
+			currentObject = object;
+			SelectDir(currentObject);
+			object = currentObject;
 			break;
 		}
 
@@ -126,7 +200,6 @@ void TFsBrowser::Browse(const browse_command_t browse_command, fs_object_t& obje
 		break;
 	}
 }
-
 
 //---------------------------------------------------------------
 FRESULT TFsBrowser::FsMount(const emb_string &init_dir)
@@ -143,63 +216,106 @@ FRESULT TFsBrowser::FsMount(const emb_string &init_dir)
 	curr_dir_name = "0:IMPULSE";
 	curr_dir_level = "*";
 
-	fs_object_list.push_back(object);
-	curr_fs_object = fs_object_list.begin();
+	currentObject = object;
 
 	impulseDirExist = 1;
 	SelectDir(object);
-    // Cards used for NAM may have no IR files at all.
-    if (!fs_object_list.empty()) PrevObject(object);
-    else impulseDirExist = 0;
+	// Cards used for NAM may have no IR files at all.
+	if (currentObject.type != fotUnknown) PrevObject(object);
+	else impulseDirExist = 0;
 
 	return fs_res;
 }
 //---------------------------------------------------------------
 FRESULT TFsBrowser::FsUmount()
 {
+	impulseDirExist = 0;
+	position = {};
+	currentObject = fs_object_t{};
+	currentObject.type = fotUnknown;
 	fs_object_list.clear();
-	curr_fs_object = fs_object_list.begin();
 	return f_mount(0, "0:", 0);
 }
 //---------------------------------------------------------------
-void TFsBrowser::NextObject(fs_object_t &object)
+static bool acceptsImpulse(const char* name)
 {
-	if(curr_fs_object!=fs_object_list.end()-1)
-		curr_fs_object++;
-
-	object = *curr_fs_object;
+	return DirectoryEntries::extension(name, "wav");
 }
 
-void TFsBrowser::PrevObject(fs_object_t &object)
+void TFsBrowser::move(DirectoryEntries::Step step, fs_object_t& object)
 {
-	if(curr_fs_object!=fs_object_list.begin())
-		curr_fs_object--;
+	char selected[_MAX_LFN + 1] = {};
 
-	object = *curr_fs_object;
+	if (currentObject.name.size() <= _MAX_LFN)
+		kgp_sdk_libc::strcpy(selected, currentObject.name.c_str());
+	bool folder = currentObject.type == fotDir;
+	const bool includeParent = !(curr_dir_name == "IMPULSE" && curr_dir_level == "/");
+
+	DirectoryEntries::Position next{};
+	const FRESULT result = DirectoryEntries::select(".", includeParent, acceptsImpulse,
+		[]() { return true; }, step, selected, folder, next);
+
+	if (result == FR_OK)
+	{
+		currentObject = fs_object_t{};
+		currentObject.name = selected;
+		currentObject.dir = CurrDir();
+		currentObject.type = !selected[0] ? fotUnknown : folder ? fotDir : fotFile;
+		position = next;
+	}
+	else
+	{
+		currentObject = fs_object_t{};
+		currentObject.type = fotUnknown;
+		position = {};
+	}
+
+	object = currentObject;
 }
 
-void TFsBrowser::SelectFile(const fs_object_t &fs_object)
+void TFsBrowser::NextObject(fs_object_t& object)
 {
-	emb_string fileName = fs_object.name;
-	curr_fs_object = std::find_if(fs_object_list.begin(), fs_object_list.end(),
-			[&fileName](const fs_object_t& obj)
-				{return fileName == obj.name;});
+	move(DirectoryEntries::Step::Next, object);
+}
+
+void TFsBrowser::PrevObject(fs_object_t& object)
+{
+	move(DirectoryEntries::Step::Previous, object);
+}
+
+void TFsBrowser::SelectFile(const fs_object_t& object)
+{
+	currentObject = object;
+	currentObject.type = fotFile;
+	fs_object_t selected;
+	move(DirectoryEntries::Step::Exact, selected);
 }
 
 //----------------------------------------------------------------
 void TFsBrowser::ActionSelect(fs_object_t &object)
 {
-	TFileSystemTask::TResponse response;
+	TFileSystemTask::TResponse response{};
 
 	if(object.type == fotFile)
 	{
 		if(LoadImpulse(object))
 		{
+#ifdef __MONO_MOD__
+			response.responseType = uploadIr(tempCabBuffer, TFileSystemTask::rpFileLoaded);
+			if (response.responseType != TFileSystemTask::rpFileLoaded)
+			{
+				FileSystemTask->SendResponse(response);
+				return;
+			}
+#else
 			response.responseType = TFileSystemTask::rpFileLoaded;
+#endif
 			response.file.buffer = &tempCabBuffer[0];
 
 			kgp_sdk_libc::memset(response.file.name, 0 , CAB_NAME_STRING_SIZE);
-			kgp_sdk_libc::memcpy(response.file.name, object.name.c_str(), CAB_NAME_STRING_SIZE - 1);
+			kgp_sdk_libc::memcpy(response.file.name, object.name.c_str(),
+										object.name.size() < CAB_NAME_STRING_SIZE - 1 ?
+										object.name.size() : CAB_NAME_STRING_SIZE - 1);
 			response.file.name[CAB_NAME_STRING_SIZE - 1 - 1] = 0;
 		}
 		else
@@ -216,7 +332,7 @@ void TFsBrowser::ActionSelect(fs_object_t &object)
 
 bool TFsBrowser::LoadImpulse(fs_object_t &object)
 {
-	object = *curr_fs_object;
+	object = currentObject;
 
 	emb_string err;
 	return GetDataFromFile(tempCabBuffer, err);
@@ -226,18 +342,47 @@ bool TFsBrowser::LoadImpulse(fs_object_t &object)
 bool TFsBrowser::GetDataFromFile(uint8_t *buff, emb_string &err_msg)
 {
 	FIL f;
-	FRESULT fs_res = f_open(&f, curr_fs_object->name.c_str(), FA_READ);
+	FRESULT fs_res = f_open(&f, currentObject.name.c_str(), FA_READ);
 	if(fs_res!=FR_OK)
 	{
 		err_msg = f_err2str(fs_res);
-		////rmsg( "f_open %s:  %s", curr_fs_object->name.c_str() , err_msg.c_str());
-		curr_fs_object->full_dir = emb_string("");
+		////rmsg( "f_open %s:  %s", currentObject.name.c_str() , err_msg.c_str());
+		currentObject.full_dir = emb_string("");
 		return false;
 	}
 
-	f_getcwd((char*)buff, _MAX_LFN-1);
-	curr_fs_object->full_dir = emb_string((char*)buff);
-	global_path = emb_string((char*)buff);
+#ifdef __MONO_MOD__
+	// Reject unsupported WAVs and close the file before any path lookup.
+	// In particular a wrong sample rate never reaches uploadIr().
+	const bool valid = Ir::readWav(f, buff, &irFormat);
+	const FRESULT closed = f_close(&f);
+	if (!valid || closed != FR_OK)
+	{
+		err_msg = "Invalid IR WAV";
+		return false;
+	}
+
+	char path[_MAX_LFN + 1] = {};
+	if (f_getcwd(path, sizeof path) != FR_OK)
+	{
+		err_msg = "SD directory error";
+		return false;
+	}
+	currentObject.full_dir = emb_string(path);
+	global_path = emb_string(path);
+
+	err_msg = "read cab data OK";
+	return true;
+#else
+	char path[_MAX_LFN + 1] = {};
+	if (f_getcwd(path, sizeof path) != FR_OK)
+	{
+		f_close(&f);
+		err_msg = "SD directory error";
+		return false;
+	}
+	currentObject.full_dir = emb_string(path);
+	global_path = emb_string(path);
 
 	f_lseek(&f, 0);
 	//  read header and check as RIFF
@@ -247,6 +392,7 @@ bool TFsBrowser::GetDataFromFile(uint8_t *buff, emb_string &err_msg)
 	if(kgp_sdk_libc::strcmp(header, "RIFF"))
 	{
 		err_msg = "unsupported format  (no RIFF headr)";
+		f_close(&f);
 		////rmsg(err_msg.c_str());
 		return false;
 	}
@@ -257,6 +403,7 @@ bool TFsBrowser::GetDataFromFile(uint8_t *buff, emb_string &err_msg)
 	if(chanal_count!=1)
 	{
 		err_msg = "unsupported format  (no MONO channel sets)";
+		f_close(&f);
 		////rmsg(err_msg.c_str());
 		return false;
 	}
@@ -267,6 +414,7 @@ bool TFsBrowser::GetDataFromFile(uint8_t *buff, emb_string &err_msg)
 	if(sample_rate != 48000)
 	{
 		err_msg = "unsupported format  (no 48000 sample rate sets)";
+		f_close(&f);
 		//rmsg(err_msg.c_str());
 		return false;
 	}
@@ -316,6 +464,7 @@ bool TFsBrowser::GetDataFromFile(uint8_t *buff, emb_string &err_msg)
 	err_msg = "read cab data OK";
 
 	return true;
+#endif
 }
 
 //---------------------------------------------------------------
@@ -384,9 +533,9 @@ void TFsBrowser::RemoveObject(const fs_object_t &object)
 
 FRESULT TFsBrowser::DeleteDirectoryRecursive(const char* path)
 {
-    FRESULT res;
-    DIR dir;
-    FILINFO fno;
+	FRESULT res;
+	DIR dir;
+	FILINFO fno;
 
 #if _USE_LFN
 	static char lfn[_MAX_LFN + 1];
@@ -395,43 +544,42 @@ FRESULT TFsBrowser::DeleteDirectoryRecursive(const char* path)
 	fno.lfsize = sizeof lfn;
 #endif
 
-    res = f_opendir(&dir, path);
-    if (res != FR_OK)
-    {
-        return res;
-    }
+	res = f_opendir(&dir, path);
+	if (res != FR_OK)
+	{
+		return res;
+	}
 
-    while (1)
-    {
-        res = f_readdir(&dir, &fno);
-        if(res != FR_OK || fno.fname[0] == 0) break;
+	while (1)
+	{
+		res = f_readdir(&dir, &fno);
+		if (res != FR_OK || fno.fname[0] == 0) break;
 
-        // Пропускаем . и ..
-        if((fno.fname[0] == '.' && fno.fname[1] == 0) || (fno.fname[1] == '.' && fno.fname[2] == 0)) continue;
+		// Пропускаем . и ..
+		if ((fno.fname[0] == '.' && fno.fname[1] == 0) || (fno.fname[1] == '.' && fno.fname[2] == 0)) continue;
 
+		std::emb_string fullPath(path);
+		fullPath += "/";
+		fullPath += fno.fname;
 
-        std::emb_string fullPath(path);
-        fullPath += "/";
-        fullPath += fno.fname;
+		if (fno.fattrib & AM_DIR)
+		{
+			res = DeleteDirectoryRecursive(fullPath.c_str());
+			if (res == FR_OK)
+			{
+				res = f_unlink(fullPath.c_str());
+			}
+		}
+		else
+		{
+			res = f_unlink(fullPath.c_str());
+		}
 
-        if(fno.fattrib & AM_DIR)
-        {
-            res = DeleteDirectoryRecursive(fullPath.c_str());
-            if(res == FR_OK)
-            {
-                res = f_unlink(fullPath.c_str());
-            }
-        }
-        else
-        {
-            res = f_unlink(fullPath.c_str());
-        }
+		if (res != FR_OK) break;
+	}
 
-        if (res != FR_OK) break;
-    }
-
-    f_closedir(&dir);
-    return res;
+	f_closedir(&dir);
+	return res;
 }
 
 void TFsBrowser::RenameObject(const fs_object_t &srcObject, const fs_object_t &dstObject)
@@ -449,8 +597,8 @@ void TFsBrowser::CreateDir(fs_object_t create_object)
 void TFsBrowser::SelectDir(fs_object_t select_object)
 {
 	FRESULT res;
-    static char lfn[_MAX_LFN + 1];
-    lfn[0] = 0;
+	static char lfn[_MAX_LFN + 1];
+	lfn[0] = 0;
 
 	res = f_chdir(select_object.name.c_str());
 
@@ -468,85 +616,64 @@ void TFsBrowser::SelectDir(fs_object_t select_object)
 
 	UpdateDirList();
 
-	if(select_object.name=="..")
+	if (select_object.name == "..")
 	{
-		//установка текущим объектом директории из которой поднялись
-		for(auto i = fs_object_list.begin(); i!=fs_object_list.end(); i++)
-		{
-			if(i->name==curr_dir_name_tmp)
-			{
-				curr_fs_object = i;
-				break;
-			}
-		}
+		currentObject.name = curr_dir_name_tmp;
+		currentObject.type = fotDir;
+		fs_object_t selected;
+		move(DirectoryEntries::Step::Open, selected);
 	}
-
-	if(select_object.startup.size()) // bsStartup , field have a file name to select to current
+	if (select_object.startup.size())
 	{
-		for(auto i = fs_object_list.begin(); i!=fs_object_list.end(); i++)
-		{
-			if(i->name==select_object.startup)
-			{
-				curr_fs_object = i;
-				break;
-			}
-		}
-		select_object.startup.clear();
+		currentObject.name = select_object.startup;
+		currentObject.type = fotFile;
+		fs_object_t selected;
+		move(DirectoryEntries::Step::Open, selected);
 	}
 }
 
 void TFsBrowser::UpdateDirList()
 {
-	FRESULT res;
-	FILINFO fno;
-	DIR dir;
-	char *fn; /* This function is assuming non-Unicode cfg. */
-#if _USE_LFN
-    static char lfn[_MAX_LFN + 1];
-    lfn[0] = 0 ;
-    fno.lfname = lfn;
-    fno.lfsize = sizeof lfn;
-#endif
-
 	fs_object_list.clear();
-
-	res = f_opendir(&dir, "."); /* Open the directory */
-
-	if(res==FR_OK)
-	{
-		for(uint16_t i=0;;i++)
+	position = {};
+	// The bounded snapshot is retained solely for the legacy List API.
+	// The directory cursor below is independent of this snapshot.
+	const emb_string directory = CurrDir();
+	const bool includeParent = !(curr_dir_name == "IMPULSE" && curr_dir_level == "/");
+	const auto result = DirectoryEntries::scan(".", includeParent, acceptsImpulse,
+		[&](const char* name, bool folder)
 		{
-			res = f_readdir(&dir, &fno); /* Read a directory item */
-
-			if(res!=FR_OK||fno.fname[0]==0)
-				break; /* Break on error or end of dir */
-			if((fno.fname[0]=='.'&&fno.fname[1]==0))
-				continue; /* Ignore dot entry */
-#if _USE_LFN
-          fn = *fno.lfname ? fno.lfname : fno.fname;
-  #else
-			fn = fno.fname;
-#endif
-
+			if (!folder) ++position.total;
 			fs_object_t object;
-			object.name = fn;
-			object.dir = CurrDir();
-			//if (object.name==".." && curr_dir_name=="IMPULSE") continue ; // пропуск элемента .. в директори IMPULSE
-			object.type = fno.fattrib & AM_DIR ? fotDir : fotFile;
-
-			if(fs_object_list.size() < fs_object_list.capacity())
-				fs_object_list.push_back(object);
-			else
-				break;
-
-//			if(fs_object_list.size() > maxDisaplyObjects) break;
-		}
-
-		sort(fs_object_list.begin(), fs_object_list.end(), sort_fs_object());
-
-		//установка текущим объектом первого элемента директории в которую зашли
-		curr_fs_object = fs_object_list.begin();
+			object.name = name;
+			object.dir = directory;
+			object.type = folder ? fotDir : fotFile;
+			if (fs_object_list.size() == maxDisaplyObjects)
+			{
+				if (!sort_fs_object()(object, fs_object_list.back())) return;
+				fs_object_list.pop_back();
+			}
+			const auto at = std::lower_bound(fs_object_list.begin(), fs_object_list.end(),
+											object, sort_fs_object());
+			fs_object_list.insert(at, object);
+		}, []() { return true; });
+	currentObject = fs_object_t{};
+	currentObject.type = fotUnknown;
+	if (result != FR_OK)
+	{
+		fs_object_list.clear();
+		position = {};
 	}
+	else if (!fs_object_list.empty())
+	{
+		currentObject = fs_object_list.front();
+		position.index = currentObject.type == fotFile ? 1u : 0u;
+	}
+}
+
+DirectoryEntries::Position TFsBrowser::FilePosition() const
+{
+	return position;
 }
 
 emb_string TFsBrowser::CurrDir(bool collapsedPath) const
@@ -571,8 +698,6 @@ emb_string TFsBrowser::CurrDir(bool collapsedPath) const
 	#endif
 	}
 }
-
-
 
 void TFsBrowser::CollapseAbsPath(char *abs_path, emb_string &name, emb_string &level)
 {

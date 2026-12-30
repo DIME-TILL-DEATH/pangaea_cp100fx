@@ -25,5 +25,8 @@ AbstractMenu* createDelayMenu(AbstractMenu* parentMenu);
 AbstractMenu* createDelayTapMenu(AbstractMenu* parentMenu);
 AbstractMenu* createReverbMenu(AbstractMenu* parentMenu);
 AbstractMenu* createTremoloMenu(AbstractMenu* parentMenu);
+#ifdef __MONO_MOD__
+AbstractMenu* createSlotMenu(AbstractMenu* parentMenu, uint8_t slot);
+#endif
 }
 #endif /* GUIMODULE_H_ */

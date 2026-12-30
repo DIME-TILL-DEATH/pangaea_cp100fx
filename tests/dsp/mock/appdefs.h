@@ -16,7 +16,7 @@ extern bool readyHigh, selected, pending;
 enum {
     SPI_SR_RXNE=1, SPI_SR_TXE=2, SPI_SR_BSY=128, SPI_SR_MODF=32, SPI_SR_OVR=64,
     SPI_CR1_SPE=64, SPI_CR1_CPOL=2, SPI_CR1_CPHA=1, SPI_CR1_SSM=512, SPI_CR1_SSI=256,
-    SPI_CR1_MSTR=4, SPI_BaudRatePrescaler_16=24,
+    SPI_CR1_MSTR=4, SPI_BaudRatePrescaler_2=0, SPI_BaudRatePrescaler_16=24,
     GPIO_Pin_0, GPIO_Pin_1, GPIO_Pin_9, GPIO_Mode_IN, GPIO_Mode_OUT, GPIO_High_Speed,
     GPIO_OType_PP, GPIO_PuPd_UP, EXTI_PortSourceGPIOB, EXTI_PinSource9, EXTI_Line9, EXTI9_5_IRQn, GPIO_Pin_11, GPIO_Pin_15, GPIO_Pin_14, EXTI_PortSourceGPIOC, EXTI_PinSource15,
     EXTI_Line15, EXTI_Mode_Interrupt, EXTI_Trigger_Rising_Falling, EXTI15_10_IRQn,

@@ -121,6 +121,12 @@ static void ir_command_handler(TTranslator *rl, TTranslator::const_symbol_type_p
 			getDataPartFromStream(rl, fileName, CAB_NAME_STRING_SIZE - 1);
 			consoleBusy = false;
 
+#ifdef __MONO_MOD__
+            if (FileSystemTask->irBusy() || FileSystemTask->namBusy()) {
+                msg_console("%s error\r\n", args[0]);
+                return;
+            }
+#endif
 			fs_object_t fsObject;
 			fsObject.name = fileName;
 			fileBrowser->SelectFile(fsObject); //not thread safe
@@ -137,6 +143,12 @@ static void ir_command_handler(TTranslator *rl, TTranslator::const_symbol_type_p
 
 		if(command == "preview_start")
 		{
+#ifdef __MONO_MOD__
+            if (FileSystemTask->irBusy() || FileSystemTask->namBusy()) {
+                msg_console("%s error\r\n", args[0]);
+                return;
+            }
+#endif
 			bufPos = 0;
 			kgp_sdk_libc::memset(tempCabBuffer, 0, CAB_DATA_SIZE * 2);
 			msg_console("%s %d request_part\r\n", args[0], cabNum);
@@ -157,6 +169,12 @@ static void ir_command_handler(TTranslator *rl, TTranslator::const_symbol_type_p
 					buffer[streamPos++] = c;
 				} while (streamPos < bytesToRecieve);
 				rl->RecvChar(c); // get last \n
+#ifdef __MONO_MOD__
+                if (FileSystemTask->irBusy() || FileSystemTask->namBusy()) {
+                    msg_console("%s error\r\n", args[0]);
+                    return;
+                }
+#endif
 
 				kgp_sdk_libc::memcpy(tempCabBuffer + bufPos, buffer, bytesToRecieve);
 				bufPos += bytesToRecieve;

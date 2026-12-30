@@ -1,4 +1,5 @@
-#ifdef __MONO_MOD__
+#include "backend.h"
+#if CP100FX_DSP3
 #include "telemetry.h"
 #include "frame.h"
 

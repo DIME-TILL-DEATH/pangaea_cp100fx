@@ -101,6 +101,16 @@ void TUITask::Code()
 	{
 		cmdQueue->Receive(&cmd, portMAX_DELAY);
 
+        // MSC exposes the internal preset volume exclusively. Keep the
+        // existing USB screen and ignore preset/control commands meanwhile.
+        if (UsbTask && UsbTask->storageActive() && cmd.type != UI_TASK &&
+            cmd.type != UI_REFRESH_MENU) {
+            if (cmd.type == UI_SHOW_MENU && cmd.showMenuParams.menu &&
+                cmd.showMenuParams.menu != currentMenu)
+                delete cmd.showMenuParams.menu;
+            continue;
+        }
+
 		switch(cmd.type)
 		{
 			case UI_REFRESH_MENU:
@@ -129,11 +139,13 @@ void TUITask::Code()
 			{
 				if((GPIOA->IDR & GPIO_Pin_9)
 #ifdef __MONO_MOD__
-                    && !FileSystemTask->namBusy()
+                    && !FileSystemTask->namBusy() && !FileSystemTask->irBusy()
 #endif
                     && !usbMenu->isConnected() && currentMenu->menuType() != MENU_USB_SELECT)
 				{
-					if(usbMenu) currentMenu->showChild(usbMenu);
+					// The USB selector is a shared menu, not an owned child.
+					usbMenu->setTopLevelMenu(currentMenu);
+					usbMenu->show();
 				}
 				currentMenu->task();
 				break;

@@ -6,7 +6,7 @@
 class EqBandMenu: public AbstractMenu
 {
 public:
-	EqBandMenu(AbstractMenu* parent, uint8_t bandNum);
+	EqBandMenu(AbstractMenu* parent, uint8_t bandNum, uint8_t slot = 0xff);
 
 	void show(TShowMode showMode = FirstShow) override;
 	void task() override;
@@ -23,6 +23,8 @@ public:
 
 private:
 	uint8_t m_bandNum;
+	uint8_t eqSlot;
+	void change(bool up);
 	uint8_t m_paramNum{0};
 
 	bool encoderKnobSelected{false};

@@ -28,7 +28,7 @@ public:
 
 	TUsbTask::TMode connectionMode() {return usb_connect_type;};
 
-	bool isConnected() {return usbConnected;};
+	bool isConnected() {return UsbTask && UsbTask->active();};
 
 	void stopUsb();
 
@@ -38,14 +38,14 @@ private:
 	uint8_t m_countOff{20};
 
 	TUsbTask::TMode usb_connect_type;
-	bool usbConnected{false};
+	bool connectionStarted{false};
 
 	bool autoconnectOn{true};
 
-	static constexpr uint8_t strUsbMenu[][19] = {"Serial port", "Usb drive", "Autoconnect after:"};
-	static constexpr uint8_t strPositions[3] = {30, 36, 6};
+	static constexpr uint8_t strUsbMenu[][19] = {"Serial port", "USB drive", "USB audio", "Autoconnect after:"};
+	static constexpr uint8_t strPositions[4] = {30, 36, 37, 0};
 
-	void startUsb();
+	bool startUsb();
 };
 
 #endif /* SRC_APPLICATION_GUI_MENUS_USBMENU_H_ */

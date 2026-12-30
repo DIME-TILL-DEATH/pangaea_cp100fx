@@ -5,12 +5,14 @@
 
 enum { MENU_NAM_BROWSER, DSP_INDICATOR_OUT };
 enum class TIndicatorType { VOL_INDICATOR_OFF };
-namespace Font { enum { fntSystem, fnsNormal }; }
+namespace Font { enum { fntSystem, fnsNormal }; inline unsigned symbolsOnLine(int) { return 21; } }
 struct AbstractMenu {
     enum TShowMode { FirstShow, ReturnShow };
     AbstractMenu* topLevelMenu;
     int m_menuType;
     bool master = false;
+    static bool blinkFlag;
+    static void blinkRoutine() { blinkFlag = !blinkFlag; }
     virtual void show(TShowMode) {}
     virtual void task() {}
     virtual void refresh() {}
@@ -23,6 +25,7 @@ extern AbstractMenu* currentMenu;
 struct Screen {
     std::string rows[4];
     void Clear() { for (auto& row : rows) row.clear(); }
+    void ClearString(unsigned, unsigned row, int, unsigned) { rows[row].clear(); }
     void SetIndicator(TIndicatorType, int) {}
     void StringOut(unsigned, unsigned row, int, int, const char* text) {
         assert(row < 4);
