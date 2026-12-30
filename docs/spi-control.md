@@ -58,3 +58,9 @@ CRC16/IBM-3740 включает H0,H1 и тело до CRC; CRC32 покрыва
 
 
 См. [запуск и транспорт STM32](dsp-control.md), [модель управления](control-architecture.md) и [реализацию SHARC](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/dev/docs/spi-control.md).
+
+### SYS.MEMORY — startup SDRAM report
+
+Read 80 13, 32 octets, eight U32 LE: status, tested words, available cold words (excludes NAM reservation), SDCLK Hz, failing word offset from MS0, expected, observed, SDSTAT. Status 0 OFF, 1 CHECKING, 2 READY, 3 LAYOUT_ERROR, 4 CLOCK_ERROR, 5 BUSY, 6 CONFIG_ERROR, 7 TIMEOUT, 8 DATA_ERROR. READY can represent a partial test; full pass requires tested=8388608 and available=8375808. Failure fields meaningful for DATA_ERROR; OFF returns all zeros. No write/retest. Paired STM32 queries once per connection via telemetry; older DSP3 without this extension cannot supply the report.
+
+DspControl::readMemory is a foreground SPI operation owned by TSharcTask. The session caches the complete report in telemetry.memory and exposes sdramStatus() (-1 unavailable) as a single-word snapshot. Reconnect invalidates the previous result. A missing diagnostic is not an audio fault. DEV_BOARD startup timeout is 15 s to accommodate the full SDRAM test; elapsed time still needs measurement. STEREO stays legacy.

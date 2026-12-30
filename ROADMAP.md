@@ -10,9 +10,11 @@
 - [USB stage 1](docs/usb-audio.md): TinyUSB, раздельные CDC Notification, DataFlash MSC и UAC2 async explicit feedback. USB Audio пока синтетический capture и playback sink, не реальный аудиотракт.
 - [Парный CI](https://github.com/DIME-TILL-DEATH/pangaea_cp100fx/actions/runs/52729352068) до squash PASS, в том числе DEV_BOARD/MONO host, STEREO syntax, двухэкземплярные FX, смена типа, bulk, каталог >64, браузеры и replay. Полная целевая сборка и стенд не заменяются хостовыми тестами.
 
+- SYS.MEMORY: чтение стартового отчёта SDRAM один раз на подключение DSP3, `sdramStatus()`, DEV_BOARD timeout 15 с. Полный тест и инициализация пула на SHARC подтверждены через CCES; отдельный холодный SPI boot и чтение нового отчёта отложены владельцем до комплексной приёмки. [Диагностика](docs/spi-control.md).
+
 ## Приёмка текущего A2-Full
 
-1. Собрать DEV_BOARD и MONO с актуальными LDR SHARC dev. Проверить границы LDR, Flash/RAM, MAP, стеки FileSystemTask/UITask и свободный heap. Холодный старт без CCES, SPI Master Boot, INFO DSP3, 127/127, mute; DXE reload без сброса MCU. Отдельно STEREO legacy build и поведение.
+1. Собрать DEV_BOARD и MONO с актуальными LDR SHARC dev. Проверить границы LDR, Flash/RAM, MAP, стеки FileSystemTask/UITask и свободный heap. Холодный старт без CCES, SPI Master Boot, INFO DSP3, 127/127, mute; DXE reload без сброса MCU. Проверить SYS.MEMORY и длительность полного DEV_BOARD теста; 15 с — запас, не измерение. Отдельно STEREO legacy build и поведение.
 2. Проверить панель: SB5 до/после поворота энкодера; выяснить отсутствие изменений PA0/PA1 при SB2/SB3 на прежнем стенде. PA0…PA3/PC6/PA4 при DataFlash, маркировка и геометрия AT45DB641; MONO EXTI9/SD/74HC165. Не форматировать неизвестный носитель.
 3. Проверить MASTER, Gate, IR, FX1/FX2 и EQ1/EQ2 на панели, MIDI и доступных Console-командах, независимость экземпляров, отказ назначения и очередь при нагрузке; индикация ошибок TYPE в UI. Сверить допустимость комбинаций с измеренным CPU/SRAM на SHARC.
 4. NAM: время до ACTIVE, Prep/Send/DSP/All для JSON и N2P1, дополнительная инспекция JSON при прокрутке, обрыв чтения, извлечение SD, профиль без IMPULSE, Master во время загрузки. Уточнить распознавание несовместимых архитектур (A1 и другие). IR: нормализация, hot swap, cancel/confirm, ошибка формата, возврат после 4 blink periods, прежний DSP/FIRA fault при повторном входе в браузер; причина пока не подтверждена.

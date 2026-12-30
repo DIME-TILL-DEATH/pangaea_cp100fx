@@ -146,6 +146,9 @@ int main(int argc, char **)
     assert(!writeParameter({WIRE_SYSTEM, WIRE_INFO, Width::U8, 1}));
     assert(!writeParameter({WIRE_NAM, 0x7f, Width::U8, 1}));
     assert(probe());
+    MemoryReport memory{};
+    assert(readMemory(memory) && memory.status == CP100FX_SDRAM_OFF);
+    assert(!memory.testedWords && !memory.availableWords && !memory.fullPass());
     uint32_t budget = 123;
     assert(readBudget(budget) && budget == 262144);
     Performance v;
@@ -247,8 +250,9 @@ int main(int argc, char **)
     assert(!pdn && writes.empty() && cp100fx_get_master_volume()==127 && cp100fx_get_expression_volume()==127);
     assert(run(true,160)==1);
     assert((writes == std::vector<uint16_t>{0xa264,0xa103,0xa301}));
-    assert(headers[2]==0x8011 && headers[3]==0x8012 && headers[4]==0x8021);
+    assert(headers[2]==0x8011 && headers[3]==0x8012 && headers[4]==0x8013 && headers[5]==0x8021);
     assert(session.online && session.sessions==1 && session.telemetry.load.budget==262144);
+    assert(session.telemetry.memoryStatus == CP100FX_SDRAM_OFF);
     assert(session.telemetry.load.peak==230444 && session.telemetry.faults.mode1Failures==perf.mode1_failures);
     run(true,1200);
     for (auto header : headers) assert(header != 0x817f);
@@ -266,6 +270,7 @@ int main(int argc, char **)
     control_start();
     headers.clear();
     run(false,50);
+    assert(session.telemetry.memoryStatus == -1);
     assert(!pdn && headers.empty() && cp100fx_get_master_volume()==127);
     run(true,170);
     assert(pdn && session.online && session.sessions==2);
