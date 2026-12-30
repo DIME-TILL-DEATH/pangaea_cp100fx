@@ -31,6 +31,7 @@ public:
 	bool namLoaded() const;
 	bool namEnabled() const;
 	int cpuPercent() const;
+	int sdramStatus() const; // -1: no report; otherwise CP100FX_SDRAM_*
 	uint32_t slotStatus(unsigned slot) const;
 
 	using Result = DspControl::SubmitResult;

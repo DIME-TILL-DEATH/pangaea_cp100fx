@@ -13,6 +13,7 @@ void Session::disconnect()
 {
     CODEC_Service(false);
     online = false;
+    telemetry.invalidateMemory();
     phase = Phase::Offline;
     pendingSlot = WIRE_SLOT_COUNT;
     for (auto& slot : slots) {

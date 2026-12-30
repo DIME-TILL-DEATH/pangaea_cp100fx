@@ -54,6 +54,23 @@ bool readFaults(Faults& data)
     return true;
 }
 
+bool readMemory(MemoryReport& data)
+{
+    uint8_t body[MEMORY_BYTES];
+    if (!DspFrame::read(WIRE_SYSTEM, WIRE_MEMORY, body, sizeof body)) return false;
+    MemoryReport result = {
+        readU32LE(body + MEMORY_STATUS), readU32LE(body + MEMORY_TESTED),
+        readU32LE(body + MEMORY_AVAILABLE), readU32LE(body + MEMORY_CLOCK),
+        readU32LE(body + MEMORY_OFFSET), readU32LE(body + MEMORY_EXPECTED),
+        readU32LE(body + MEMORY_OBSERVED), readU32LE(body + MEMORY_SDSTAT)
+    };
+    if (result.status > CP100FX_SDRAM_DATA_ERROR || result.testedWords > 0x800000u ||
+        result.availableWords > result.testedWords ||
+        (result.availableWords && !result.fullPass())) return false;
+    data = result;
+    return true;
+}
+
 bool readLevels(uint8_t tap, Levels& data)
 {
     uint8_t body[METER_BYTES];
@@ -71,6 +88,9 @@ bool readLevels(uint8_t tap, Levels& data)
 
 void Telemetry::restart(uint32_t now)
 {
+    invalidateMemory();
+    memory = {};
+    memoryPending = true;
     lastLoad = now - loadPeriodMs;
     lastFaults = now - faultsPeriodMs;
     lastTap = TAP_COUNT;
@@ -86,6 +106,12 @@ Poll Telemetry::poll(uint32_t now, uint8_t tap, Levels& levels)
     if (now - lastFaults >= faultsPeriodMs) {
         if (!readFaults(faults)) return Poll::Error;
         lastFaults = now;
+        return Poll::Idle;
+    }
+    if (memoryPending) {
+        memoryPending = false;
+        // Diagnostic extension: absence on older DSP3 must not disable audio.
+        if (readMemory(memory)) memoryStatus = int(memory.status);
         return Poll::Idle;
     }
     if (tap >= TAP_COUNT) {

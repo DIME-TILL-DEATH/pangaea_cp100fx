@@ -1,5 +1,5 @@
-# Handoff — dev
+# Handoff — feature/full-sdram
 
-Активной задачи в dev нет. A2-Full / DSP3 и текущие браузеры интегрированы с парным SHARC dev.
+Парная ветка SHARC feature/full-sdram: стартовый тест 32 МиБ и SYS.MEMORY. STM32 запрашивает отчёт один раз на подключение, sdramStatus() возвращает -1 при отсутствии отчёта. DEV_BOARD startup timeout 15 с; STEREO legacy. [SPI](docs/spi-control.md).
 
-Постоянные решения: [документация](docs/README.md). Оставшаяся приёмка и следующие этапы (включая хранение пресетов, USB и remote API): [ROADMAP.md](ROADMAP.md). Новую задачу начинать только по указанию владельца.
+Следующий шаг: paired host regression, сборка STM32 и установка нового DEV_BOARD SDRAM LDR после CCES build; холодный запуск, отчёт и длительность теста. MONO отдельно после квалификации платы.

@@ -92,12 +92,14 @@ void TSharcTask::dispatch(const TSharcCmd& cmd)
 bool TSharcTask::namLoaded() const { return session.namLoaded(); }
 bool TSharcTask::namEnabled() const { return session.namEnabled(); }
 int TSharcTask::cpuPercent() const { return session.cpuPercent(); }
+int TSharcTask::sdramStatus() const { return session.telemetry.memoryStatus; }
 uint32_t TSharcTask::slotStatus(unsigned slot) const { return session.slotStatus(slot); }
 #else
 DspControl::BulkStatus TSharcTask::transaction(const DspControl::BulkRequest&) { return {}; }
 bool TSharcTask::namLoaded() const { return false; }
 bool TSharcTask::namEnabled() const { return false; }
 int TSharcTask::cpuPercent() const { return -1; }
+int TSharcTask::sdramStatus() const { return -1; }
 uint32_t TSharcTask::slotStatus(unsigned) const { return uint32_t(SLOT_UNSUPPORTED) << 16; }
 TSharcTask::Result TSharcTask::selectSlotType(uint8_t, uint16_t, bool) { return Result::Unsupported; }
 #endif
@@ -149,7 +151,7 @@ void TSharcTask::Code()
 			{
 				finishStartup(nullptr);
 			}
-			else if (xTaskGetTickCount() - startupSince >= pdMS_TO_TICKS(1000))
+			else if (xTaskGetTickCount() - startupSince >= pdMS_TO_TICKS(15000))
 			{
 				finishStartup(session.startupTimeout());
 			}
