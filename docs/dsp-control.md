@@ -4,7 +4,7 @@
 
 ## Подготовка образа
 
-В CCES выбрать **Release** и нужную плату. После Clean и Build взять свежий `sharc-cces/Release/cp100fx_sharc.ldr`. В [.cproject](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/dev/sharc-cces/.cproject) Release вызывает `elfloader -bspi -fbinary -HostWidth8` после линковки, по умолчанию использует внутреннюю SRAM и запускается без запечённой модели. Конфигурация SDRAM выполняет разрушающий тест внешней памяти DEV_BOARD через JTAG. Для неё шаг формирования LDR отсутствует. Один Release-образ для своей платы обслуживает и оригинальный NAM, и готовый N2P1.
+В CCES выбрать **Release** и нужную плату. После Clean и Build взять свежий `sharc-cces/Release/cp100fx_sharc.ldr`. В [.cproject](https://github.com/DIME-TILL-DEATH/cp100fx-SHARC/blob/feature/full-sdram/sharc-cces/.cproject) Release вызывает `elfloader -bspi -fbinary -HostWidth8` после линковки и запускается без запечённой модели. В парной feature/full-sdram DEV_BOARD Debug/Release штатно используют внешний NAM staging и полный тест 32 МиБ до DMA; MONO сохраняет внутренний staging, STEREO legacy. SDRAM остаётся диагностической конфигурацией и также формирует LDR. Для возврата к внутреннему staging DEV_BOARD задать CP100FX_USE_EXTERNAL_SDRAM=0 в C compiler definitions. Один Release-образ для своей платы обслуживает и оригинальный NAM, и готовый N2P1.
 
 Владелец добавляет бинарные образы ADSP-21489 для **SPI Master Boot** в `src/application/`. Оба файла могут храниться одновременно. [Выбор образа](../src/application/periphery/dsp_image.h) зависит только от MODIFICATION. DEV_BOARD также определяет `__MONO_MOD__`, поэтому проверяется первым.
 
